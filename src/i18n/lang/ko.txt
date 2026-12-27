@@ -713,6 +713,8 @@ Wider while music plays, with the title and artist beside the cover	음악이 �
 Windows go under the dock	창이 독 아래까지 확장
 With Auto-hide off: maximised windows fill the screen	자동 숨기기가 꺼져 있을 때: 최대화된 창이 화면 전체를 채웁니다
 Line on Show desktop	바탕 화면 보기의 선
+Live window preview	실시간 창 미리 보기
+Show the full window while hovering over its dock preview	도크 미리 보기에 포인터를 올리면 전체 창 표시
 Without it, the strip lights up only under the pointer	끄면 포인터를 올렸을 때만 표시됩니다
 Volume with the wheel	휠로 볼륨 조절
 Scroll over the dock to turn the volume	독 위에서 스크롤하여 볼륨을 조절합니다

@@ -713,6 +713,8 @@ Wider while music plays, with the title and artist beside the cover	Шире, п
 Windows go under the dock	Окна заходят под док
 With Auto-hide off: maximised windows fill the screen	При выключенном автоскрытии: развернутые окна занимают весь экран
 Line on Show desktop	Линия на «Показать рабочий стол»
+Live window preview	Предпросмотр окна в реальном времени
+Show the full window while hovering over its dock preview	Показывать окно целиком при наведении на его миниатюру на панели
 Without it, the strip lights up only under the pointer	Без неё полоса подсвечивается только под указателем
 Volume with the wheel	Громкость колёсиком
 Scroll over the dock to turn the volume	Прокрутите над доком, чтобы изменить громкость

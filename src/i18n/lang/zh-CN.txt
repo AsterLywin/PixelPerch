@@ -713,6 +713,8 @@ Wider while music plays, with the title and artist beside the cover	播放音乐
 Windows go under the dock	窗口延伸到程序坞下方
 With Auto-hide off: maximised windows fill the screen	关闭自动隐藏时：最大化的窗口占满整个屏幕
 Line on Show desktop	显示桌面上的线条
+Live window preview	实时窗口预览
+Show the full window while hovering over its dock preview	将指针悬停在程序坞预览上时显示完整窗口
 Without it, the strip lights up only under the pointer	关闭后，该区域仅在指针经过时亮起
 Volume with the wheel	用滚轮调节音量
 Scroll over the dock to turn the volume	在程序坞上滚动以调节音量

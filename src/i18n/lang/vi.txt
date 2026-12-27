@@ -252,6 +252,8 @@ LibreOffice isn't there any more	LibreOffice không còn ở đó nữa
 LibreOffice took too long	LibreOffice mất quá nhiều thời gian
 Light	Sáng
 Line on Show desktop	Đường kẻ khi Hiện màn hình nền
+Live window preview	Xem trước cửa sổ trực tiếp
+Show the full window while hovering over its dock preview	Hiển thị toàn bộ cửa sổ khi di chuột qua bản xem trước trên thanh dock
 Links	Liên kết
 Live captions	Phụ đề trực tiếp
 Loading controls…	Đang tải các điều khiển…
