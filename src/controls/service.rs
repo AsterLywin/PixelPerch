@@ -145,6 +145,11 @@ const REFRESH_MS: u64 = 2000;
 /// How often, and how far apart, a Wi-Fi list that fails is asked again.
 const WIFI_TRIES: u32 = 6;
 const WIFI_RETRY_MS: u64 = 1000;
+/// The built-in screen glides to a new brightness: a step this often (ms).
+const GLIDE_MS: u64 = 8;
+/// Everything is read again only once the brightness has rested this long:
+/// reading takes long enough to make the glide stutter.
+const SETTLE_MS: u64 = 150;
 /// While Windows is still busy with a list.
 const WAITING_MS: u64 = 250;
 /// Windows usually has a list at once.
@@ -374,6 +379,35 @@ impl List {
     }
 }
 
+/// The brightness on its way: where the screen is and where it goes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Glide {
+    at: f32,
+    to: f32,
+}
+
+impl Glide {
+    /// The next step: a third of the way, but at least one percent.
+    fn next(self) -> f32 {
+        let left = self.to - self.at;
+        if left.abs() <= 0.011 { self.to } else { self.at + left.signum() * (left.abs() * 0.35).max(0.01) }
+    }
+}
+
+/// Takes the screen one step on. `None` once it is there; a step that fails
+/// goes the whole way at once, which looks for the screen again.
+fn glide_on(d: &mut Devices, g: Glide) -> (Option<Glide>, Option<String>) {
+    let at = g.next();
+    if d.display.set_brightness(at) {
+        return ((at != g.to).then_some(Glide { at, ..g }), None);
+    }
+    let error = apply(d, &ControlAction::Brightness(g.to)).err();
+    if error.is_some() {
+        d.brightness = d.display.brightness();
+    }
+    (None, error)
+}
+
 /// Runs until the panel drops its `Service` (the channel disconnects).
 fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
     let mut d = Devices {
@@ -404,11 +438,41 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
     let mut answered = 0;
     let mut last = read(&mut d, answered, None);
     tx.send(AppEvent::Controls(last.clone()));
+    let mut glide: Option<Glide> = None;
+    // The brightness changed and nothing was read since; what went wrong.
+    let mut owed = false;
+    let mut failed: Option<String> = None;
     loop {
-        let wait = if d.asked.is_some() { WAITING_MS } else { REFRESH_MS };
+        let wait = if glide.is_some() {
+            GLIDE_MS
+        } else if owed {
+            SETTLE_MS
+        } else if d.asked.is_some() {
+            WAITING_MS
+        } else {
+            REFRESH_MS
+        };
         let first = match rx.recv_timeout(Duration::from_millis(wait)) {
             Ok(a) => a,
-            Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Disconnected) => {
+                // The tab closed on the way: the screen still gets there.
+                if let Some(g) = glide {
+                    d.display.set_brightness(g.to);
+                }
+                return;
+            }
+            Err(RecvTimeoutError::Timeout) if glide.is_some() => {
+                if let Some(g) = glide {
+                    (glide, failed) = glide_on(&mut d, g);
+                }
+                continue;
+            }
+            Err(RecvTimeoutError::Timeout) if owed => {
+                owed = false;
+                last = read(&mut d, answered, failed.take());
+                tx.send(AppEvent::Controls(last.clone()));
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) => {
                 d.display.follow_monitors();
                 d.brightness = d.display.brightness().or_else(|| d.display.look_again()).or(d.brightness);
@@ -425,14 +489,32 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
         batch.extend(rx.try_iter());
         answered += batch.len() as u64;
         let mut error = None;
+        let mut others = false;
         for a in coalesce(batch) {
+            // Only the built-in screen is quick enough to glide.
+            if let (ControlAction::Brightness(to), Some(Screen::BuiltIn), Some(now)) = (&a, d.display.chosen(), d.brightness) {
+                glide = Some(Glide { at: glide.map_or(now, |g| g.at), to: *to });
+                d.brightness = Some(*to);
+                owed = true;
+                continue;
+            }
+            others = true;
+            if matches!(a, ControlAction::SwitchScreen) && let Some(g) = glide.take() {
+                d.display.set_brightness(g.to);
+            }
             if let Err(e) = apply(&mut d, &a) {
                 log::debug(&format!("control {a:?} failed: {e}"));
                 error = Some(e);
             }
         }
-        last = read(&mut d, answered, error);
-        tx.send(AppEvent::Controls(last.clone()));
+        // Also here: a touchpad may never leave time for the wait to run out.
+        if let Some(g) = glide {
+            (glide, failed) = glide_on(&mut d, g);
+        }
+        if others {
+            last = read(&mut d, answered, error);
+            tx.send(AppEvent::Controls(last.clone()));
+        }
     }
 }
 
@@ -715,6 +797,25 @@ mod tests {
         let again = next();
         println!("first: {first}, opened again: ready {}, devices {}", again.list_ready, again.bt_devices.len());
         assert!(again.list_ready && again.bt_devices.len() == first);
+    }
+
+    #[test]
+    fn the_brightness_glides_to_exactly_where_it_was_sent_in_a_few_steps() {
+        for (from, to) in [(0.4, 0.52), (0.52, 0.4), (0.0, 1.0), (1.0, 0.0), (0.5, 0.5), (0.5, 0.505)] {
+            let mut g = Glide { at: from, to };
+            let mut steps = 0;
+            loop {
+                let next = g.next();
+                assert!((to - next).abs() <= (to - g.at).abs(), "never away from {to}");
+                assert!(next >= f32::min(from, to) && next <= f32::max(from, to), "never past {to}");
+                g.at = next;
+                steps += 1;
+                if g.at == to {
+                    break;
+                }
+            }
+            assert!(steps <= 14, "{from} to {to}: {steps} steps");
+        }
     }
 
     #[test]
