@@ -348,7 +348,10 @@ is installed only on a click.
    `PixelPerch-Setup-arm64.exe`, `PixelPerch-portable-arm64.zip`,
    `update-arm64.json`. If the script stops after the tag was pushed, create the
    release by hand with all six (`gh release create vX.Y.Z <files> --latest`).
-5. **Only the owner says when.** Nothing is pushed or published before that: not
+5. The README and the wiki go with it: draw all pictures again
+   (`python scripts\pictures.py`) and look at each one, then look for the old
+   version number, the number of languages and "newest version" in both.
+6. **Only the owner says when.** Nothing is pushed or published before that: not
    the code, the tag, the release or the wiki. The Store's package and texts
    (`package\store\listing.md`) are made for the same version.
 
@@ -690,7 +693,7 @@ New in 1.4.0 (2026-12-22):
   #210, #211, #215, #217, #234, #235 (#209), #236, #244, #247, #248, #253, #263, #268, #270,
   #272, #273, #275, #277, #279, #284, #285, #304.
 
-Coming in 1.4.2 (committed locally after 1.4.1, pushed with the next release):
+New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the
   drawn text cursor is (`Painter::text_cursor`, taken in `redraw`), in three ways,

@@ -137,7 +137,8 @@ def main():
 
     back = wallpaper(1100 * S, 560 * S)
     for name in made:
-        if name.startswith("tab-"):
+        # Those with one more word are only to look at.
+        if name.startswith("tab-") and name.count("-") == 1:
             img = back.crop((230 * S, 60 * S, 870 * S, 360 * S))
             island(img, made[name])
             save(img.resize((960, 450), Image.LANCZOS), name[4:])
@@ -152,9 +153,11 @@ def main():
     put(strip, d, shape, ((strip.width - shape.width) // 2, 0))
     save(strip.resize((960, 105), Image.LANCZOS), "closed")
 
-    strip = back.crop((230 * S, 490 * S, 870 * S, 560 * S))
+    # As wide as the dock is, with some room beside it.
+    half = made["dock"].width // 2 + 24 * S
+    strip = back.crop((back.width // 2 - half, 490 * S, back.width // 2 + half, 560 * S))
     dock(strip)
-    save(strip.resize((960, 105), Image.LANCZOS), "dock")
+    save(strip.resize((1320, round(1320 * strip.height / strip.width)), Image.LANCZOS), "dock")
     start(made, wallpaper(1100 * S, 560 * S))
 
 
