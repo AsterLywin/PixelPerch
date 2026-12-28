@@ -81,7 +81,33 @@ pub fn current_hkl() -> isize {
 
 /// The language typed in the window in front.
 pub fn current() -> Option<LangLabel> {
-    label(&locale_info(current_hkl(), LOCALE_SISO639LANGNAME2)?, &locale_info(current_hkl(), LOCALE_SISO3166CTRYNAME).unwrap_or_default())
+    let hkl = current_hkl();
+    let own = locale_info(hkl, LOCALE_SISO3166CTRYNAME).unwrap_or_default();
+    let region = keyboard_tag(hkl, &installed_hkls(), keyboard_region, keyboard_name).unwrap_or(own);
+    label(&locale_info(hkl, LOCALE_SISO639LANGNAME2)?, &region)
+}
+
+/// What stands under the language when several layouts share it (Turkish and
+/// US keyboards both under English, say), where its own region would be the
+/// same for each: the keyboard's region, or the start of the keyboard's name
+/// when that is the same too (US and Dvorak). `None` when nothing shares it.
+fn keyboard_tag(hkl: isize, all: &[isize], region: impl Fn(isize) -> Option<String>, name: impl Fn(isize) -> Option<String>) -> Option<String> {
+    let mut others = all.iter().copied().filter(|&o| o != hkl && lang_id(o) == lang_id(hkl)).peekable();
+    others.peek()?;
+    let mine = region(hkl);
+    if mine.is_some() && others.all(|o| region(o) != mine) {
+        return mine;
+    }
+    name(hkl).map(|n| n.chars().filter(|c| c.is_alphanumeric()).take(3).collect()).or(mine)
+}
+
+/// The region of the keyboard itself, such as "TR", whatever language it types.
+fn keyboard_region(hkl: isize) -> Option<String> {
+    let key = match klid_of(hkl) {
+        Klid::Key(k) => k,
+        Klid::LayoutId(id) => key_with_layout_id(id)?,
+    };
+    locale_info(isize::from_str_radix(&key, 16).ok()?, LOCALE_SISO3166CTRYNAME)
 }
 
 /// What the input method in front types now (#274): its own letters or
@@ -150,7 +176,8 @@ pub fn installed() -> Vec<Layout> {
 }
 
 /// The layouts with their names; layouts sharing a language name also say
-/// their keyboard (`keyboard`), as Windows' own switcher does (#60).
+/// their keyboard (`keyboard`), as Windows' own switcher does (#60). It comes
+/// first: at the end of a long language name the menu would cut it off.
 fn distinct(mut rows: Vec<(isize, String)>, keyboard: impl Fn(isize) -> Option<String>) -> Vec<Layout> {
     let mut seen = HashSet::new();
     rows.retain(|(hkl, _)| seen.insert(*hkl));
@@ -158,7 +185,7 @@ fn distinct(mut rows: Vec<(isize, String)>, keyboard: impl Fn(isize) -> Option<S
     let shared = shared_names(&rows);
     for ((hkl, name), shared) in rows.iter_mut().zip(shared) {
         if shared && let Some(k) = keyboard(*hkl) {
-            *name = format!("{name} \u{b7} {k}");
+            *name = format!("{k} \u{b7} {name}");
         }
     }
 
@@ -349,8 +376,8 @@ mod tests {
         let rows = vec![(US, "English".into()), (DVORAK, "English".into())];
         let all = distinct(rows, |hkl| Some(if hkl == US { "US" } else { "Dvorak" }.into()));
         assert_eq!(all, [
-            Layout { hkl: US, name: "English · US".into() },
-            Layout { hkl: DVORAK, name: "English · Dvorak".into() },
+            Layout { hkl: US, name: "US · English".into() },
+            Layout { hkl: DVORAK, name: "Dvorak · English".into() },
         ]);
     }
 
@@ -360,7 +387,7 @@ mod tests {
         let rows = vec![(1, "English (United States)".to_string()), (2, "Arabic (Tunisia)".into()), (3, "English (United States)".into()), (4, "Arabic (Tunisia)".into())];
         let keyboard = |h: isize| Some(["US", "Arabic (101)", "French", "French"][h as usize - 1].to_string());
         let names: Vec<String> = distinct(rows, keyboard).into_iter().map(|l| l.name).collect();
-        assert_eq!(names, ["English (United States) · US", "Arabic (Tunisia) · Arabic (101)", "English (United States) · French", "Arabic (Tunisia) · French"]);
+        assert_eq!(names, ["US · English (United States)", "Arabic (101) · Arabic (Tunisia)", "French · English (United States)", "French · Arabic (Tunisia)"]);
     }
 
     #[test]
@@ -381,9 +408,9 @@ mod tests {
     fn only_names_that_still_match_get_the_high_word() {
         let rows = vec![(US, "English".into()), (0x040C_0409, "English".into()), (DVORAK, "English".into())];
         let all = distinct(rows, |hkl| Some(if hkl == 0x040C_0409 { "French" } else { "Standard" }.into()));
-        assert_eq!(all[0].name, "English · Standard · 0409");
-        assert_eq!(all[1].name, "English · French");
-        assert_eq!(all[2].name, "English · Standard · F002");
+        assert_eq!(all[0].name, "Standard · English · 0409");
+        assert_eq!(all[1].name, "French · English");
+        assert_eq!(all[2].name, "Standard · English · F002");
     }
 
     #[test]
@@ -401,6 +428,26 @@ mod tests {
         assert_eq!(with_mode(None, Some("英")), Some(LangLabel { lang: "英".into(), region: String::new() }));
         assert_eq!(with_mode(zho.clone(), None), zho);
         assert_eq!(with_mode(None, None), None);
+    }
+
+    #[test]
+    fn keyboards_sharing_a_language_show_their_own_region() {
+        // Turkish, US and Italian keyboards, all under English (United Kingdom).
+        let (tr, us, it) = (0x041F_0809, 0x0409_0809, 0x0410_0809);
+        let all = [tr, us, it];
+        let region = |h: isize| Some(match h >> 16 { 0x041F => "TR", 0x0409 => "US", _ => "IT" }.to_string());
+        let tag = |h| keyboard_tag(h, &all, region, |_| panic!("the regions differ"));
+        assert_eq!([tag(tr), tag(us), tag(it)].map(Option::unwrap), ["TR", "US", "IT"]);
+        // Alone in its language, a layout keeps the language's own region.
+        assert_eq!(keyboard_tag(US, &[US, tr], region, |_| None), None);
+    }
+
+    #[test]
+    fn keyboards_of_one_region_show_the_start_of_their_names() {
+        let name = |h: isize| Some(if h == US { "US" } else { "United States-Dvorak" }.to_string());
+        let tag = |h| keyboard_tag(h, &[US, DVORAK], |_| Some("US".into()), name);
+        assert_eq!([tag(US), tag(DVORAK)].map(Option::unwrap), ["US", "Uni"]);
+        assert_eq!(keyboard_tag(US, &[US, DVORAK], |_| Some("US".into()), |_| None), Some("US".into()));
     }
 
     #[test]
