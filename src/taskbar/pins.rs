@@ -446,6 +446,48 @@ pub fn launch(entry: &str) -> bool {
 }
 
 /// The same as administrator: Windows asks the user first, so not on the UI
+/// Whether Windows' Shell offers "Run as administrator" (`runas`) for `entry`.
+/// Non-packaged apps always qualify; packaged/MSIX apps are queried through
+/// `IContextMenu` so full-trust apps like Windows Terminal get the option while
+/// pure UWP apps like Calculator and Paint do not.
+pub fn can_run_as_admin(entry: &str) -> bool {
+    let PinTarget::App(id) = pin_target(entry) else { return true };
+    if !id.contains('!') {
+        return true;
+    }
+    if !valid_app_id(&id) {
+        return false;
+    }
+    let path = HSTRING::from(format!("{APPS_FOLDER_SHELL}{id}"));
+    unsafe {
+        use windows::Win32::UI::Shell::{BHID_SFUIObject, CMF_NORMAL, GCS_VERBW, IContextMenu, IShellItem, SHCreateItemFromParsingName};
+        use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, GetMenuItemCount, GetMenuItemID};
+        let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&path, None) else { return false };
+        let Ok(menu_obj) = item.BindToHandler::<_, IContextMenu>(None, &BHID_SFUIObject) else { return false };
+        let Ok(menu) = CreatePopupMenu() else { return false };
+        let mut found = false;
+        if menu_obj.QueryContextMenu(menu, 0, 1, 0x7FFF, CMF_NORMAL).is_ok() {
+            let count = GetMenuItemCount(Some(menu));
+            for i in 0..count {
+                let cmd = GetMenuItemID(menu, i);
+                if cmd == 0 || cmd == u32::MAX {
+                    continue;
+                }
+                let mut buf = [0u16; 64];
+                if menu_obj.GetCommandString((cmd - 1) as usize, GCS_VERBW, None, windows::core::PSTR(buf.as_mut_ptr().cast()), buf.len() as u32).is_ok() {
+                    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+                    if String::from_utf16_lossy(&buf[..len]).eq_ignore_ascii_case("runas") {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = DestroyMenu(menu);
+        found
+    }
+}
+
 /// thread.
 pub fn launch_as_admin(entry: &str) {
     if entry.chars().any(char::is_control) {
