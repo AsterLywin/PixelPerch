@@ -110,9 +110,14 @@ fn keyboard_tag(
     // Always in the same order, so that a label doesn't move to another layout.
     sharing.sort_unstable_by_key(|&h| h as u32);
     for h in sharing {
-        let start = || name(h).map(|n| n.chars().filter(|c| c.is_alphanumeric()).take(3).collect::<String>());
+        let start = || name(h).map(|n| n.chars().filter(|c| c.is_alphanumeric()).take(3).collect::<String>().to_uppercase()).filter(|t| !t.is_empty());
         let free = |t: &String| !taken.contains(t);
-        let tag = region(h).filter(free).or_else(|| own(h).filter(free)).or_else(|| start().filter(free)).or_else(|| region(h));
+        let tag = region(h).filter(free).or_else(|| own(h).filter(free)).or_else(|| start().filter(free));
+        // With everything taken, a number tells it apart: GB2.
+        let tag = tag.or_else(|| {
+            let t = region(h).or_else(|| own(h)).or_else(start)?;
+            (2..10).map(|n| format!("{t}{n}")).find(free)
+        });
         if h == hkl {
             return tag;
         }
@@ -468,7 +473,7 @@ mod tests {
         let name = |h: isize| Some(if h == US { "US" } else { "United States-Dvorak" }.to_string());
         let us = |_: isize| Some("US".to_string());
         let tag = |h| keyboard_tag(h, &[US, DVORAK], us, us, name);
-        assert_eq!([tag(US), tag(DVORAK)].map(Option::unwrap), ["US", "Uni"]);
+        assert_eq!([tag(US), tag(DVORAK)].map(Option::unwrap), ["US", "UNI"]);
         assert_eq!(keyboard_tag(US, &[US, DVORAK], us, us, |_| None), Some("US".into()));
     }
 
@@ -483,8 +488,18 @@ mod tests {
         for all in [[US, gb_us, gb_tr, gb_dvorak], [gb_dvorak, gb_tr, gb_us, US]] {
             let tag = |h| keyboard_tag(h, &all, own, region, name);
             assert_eq!(tag(US), None, "alone in its language it keeps US");
-            assert_eq!([tag(gb_us), tag(gb_tr), tag(gb_dvorak)].map(Option::unwrap), ["GB", "TR", "Uni"]);
+            assert_eq!([tag(gb_us), tag(gb_tr), tag(gb_dvorak)].map(Option::unwrap), ["GB", "TR", "UNI"]);
         }
+    }
+
+    #[test]
+    fn no_two_keyboards_of_a_language_show_the_same() {
+        // US and UK keyboards, each under both kinds of English.
+        let all = [US, 0x0409_0809, 0x0809_0409, 0x0809_0809];
+        let country = |id: isize| Some(if id == 0x0409 { "US" } else { "GB" }.to_string());
+        let tags = |name: &dyn Fn(isize) -> Option<String>| all.map(|h| keyboard_tag(h, &all, |h| country(h & 0xFFFF), |h| country(h >> 16), name).unwrap());
+        assert_eq!(tags(&|_| Some("United Kingdom".into())), ["US", "GB", "UNI", "GB2"]);
+        assert_eq!(tags(&|_| Some("\u{b7}".into())), ["US", "GB", "GB2", "GB3"], "a name without letters is none");
     }
 
     #[test]
