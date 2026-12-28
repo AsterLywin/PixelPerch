@@ -15,7 +15,7 @@ use crate::log;
 pub(super) const TIMER_PEEK: usize = 6;
 const PEEK_MS: u32 = 120;
 /// Shows a full-size window picture only after the pointer rests on a card.
-pub(super) const TIMER_LIVE: usize = 20;
+pub(super) const TIMER_LIVE: usize = 21;
 const LIVE_MS: u32 = 130;
 /// Waits on a button crossed on the way to the previews.
 pub(super) const TIMER_AIM: usize = 10;
