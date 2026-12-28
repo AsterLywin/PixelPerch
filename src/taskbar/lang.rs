@@ -82,23 +82,43 @@ pub fn current_hkl() -> isize {
 /// The language typed in the window in front.
 pub fn current() -> Option<LangLabel> {
     let hkl = current_hkl();
-    let own = locale_info(hkl, LOCALE_SISO3166CTRYNAME).unwrap_or_default();
-    let region = keyboard_tag(hkl, &installed_hkls(), keyboard_region, keyboard_name).unwrap_or(own);
+    let own = |h| locale_info(h, LOCALE_SISO3166CTRYNAME);
+    let region = keyboard_tag(hkl, &installed_hkls(), own, keyboard_region, keyboard_name).or_else(|| own(hkl)).unwrap_or_default();
     label(&locale_info(hkl, LOCALE_SISO639LANGNAME2)?, &region)
 }
 
 /// What stands under the language when several layouts share it (Turkish and
 /// US keyboards both under English, say), where its own region would be the
-/// same for each: the keyboard's region, or the start of the keyboard's name
-/// when that is the same too (US and Dvorak). `None` when nothing shares it.
-fn keyboard_tag(hkl: isize, all: &[isize], region: impl Fn(isize) -> Option<String>, name: impl Fn(isize) -> Option<String>) -> Option<String> {
-    let mut others = all.iter().copied().filter(|&o| o != hkl && lang_id(o) == lang_id(hkl)).peekable();
-    others.peek()?;
-    let mine = region(hkl);
-    if mine.is_some() && others.all(|o| region(o) != mine) {
-        return mine;
+/// same for each: the first that no other layout of the language shows, of the
+/// keyboard's region, the language's own and the start of the keyboard's name.
+/// `None` when nothing shares it: its own region stays.
+fn keyboard_tag(
+    hkl: isize,
+    all: &[isize],
+    own: impl Fn(isize) -> Option<String>,
+    region: impl Fn(isize) -> Option<String>,
+    name: impl Fn(isize) -> Option<String>,
+) -> Option<String> {
+    let shared = |h: isize| all.iter().any(|&o| o != h && lang_id(o) == lang_id(h));
+    if !shared(hkl) {
+        return None;
     }
-    name(hkl).map(|n| n.chars().filter(|c| c.is_alphanumeric()).take(3).collect()).or(mine)
+    // English is one language, whatever its country: the low ten bits.
+    let (mut sharing, alone): (Vec<isize>, Vec<isize>) =
+        all.iter().copied().filter(|&o| (lang_id(o) ^ lang_id(hkl)) & 0x3FF == 0).partition(|&o| shared(o));
+    let mut taken: Vec<String> = alone.into_iter().filter_map(&own).collect();
+    // Always in the same order, so that a label doesn't move to another layout.
+    sharing.sort_unstable_by_key(|&h| h as u32);
+    for h in sharing {
+        let start = || name(h).map(|n| n.chars().filter(|c| c.is_alphanumeric()).take(3).collect::<String>());
+        let free = |t: &String| !taken.contains(t);
+        let tag = region(h).filter(free).or_else(|| own(h).filter(free)).or_else(|| start().filter(free)).or_else(|| region(h));
+        if h == hkl {
+            return tag;
+        }
+        taken.extend(tag);
+    }
+    None
 }
 
 /// The region of the keyboard itself, such as "TR", whatever language it types.
@@ -436,18 +456,35 @@ mod tests {
         let (tr, us, it) = (0x041F_0809, 0x0409_0809, 0x0410_0809);
         let all = [tr, us, it];
         let region = |h: isize| Some(match h >> 16 { 0x041F => "TR", 0x0409 => "US", _ => "IT" }.to_string());
-        let tag = |h| keyboard_tag(h, &all, region, |_| panic!("the regions differ"));
+        let own = |_: isize| Some("GB".to_string());
+        let tag = |h| keyboard_tag(h, &all, own, region, |_| panic!("the regions differ"));
         assert_eq!([tag(tr), tag(us), tag(it)].map(Option::unwrap), ["TR", "US", "IT"]);
         // Alone in its language, a layout keeps the language's own region.
-        assert_eq!(keyboard_tag(US, &[US, tr], region, |_| None), None);
+        assert_eq!(keyboard_tag(US, &[US, tr], own, region, |_| None), None);
     }
 
     #[test]
     fn keyboards_of_one_region_show_the_start_of_their_names() {
         let name = |h: isize| Some(if h == US { "US" } else { "United States-Dvorak" }.to_string());
-        let tag = |h| keyboard_tag(h, &[US, DVORAK], |_| Some("US".into()), name);
+        let us = |_: isize| Some("US".to_string());
+        let tag = |h| keyboard_tag(h, &[US, DVORAK], us, us, name);
         assert_eq!([tag(US), tag(DVORAK)].map(Option::unwrap), ["US", "Uni"]);
-        assert_eq!(keyboard_tag(US, &[US, DVORAK], |_| Some("US".into()), |_| None), Some("US".into()));
+        assert_eq!(keyboard_tag(US, &[US, DVORAK], us, us, |_| None), Some("US".into()));
+    }
+
+    #[test]
+    fn a_keyboard_is_told_apart_from_the_same_one_under_another_english() {
+        // US under English (United States); US, Turkish and Dvorak under
+        // English (United Kingdom).
+        let (gb_us, gb_tr, gb_dvorak) = (0x0409_0809, 0x041F_0809, 0xF002_0809u32 as i32 as isize);
+        let own = |h: isize| Some(if h == US { "US" } else { "GB" }.to_string());
+        let region = |h: isize| Some(if h == gb_tr { "TR" } else { "US" }.to_string());
+        let name = |h: isize| Some(if h == gb_dvorak { "United States-Dvorak" } else { "US" }.to_string());
+        for all in [[US, gb_us, gb_tr, gb_dvorak], [gb_dvorak, gb_tr, gb_us, US]] {
+            let tag = |h| keyboard_tag(h, &all, own, region, name);
+            assert_eq!(tag(US), None, "alone in its language it keeps US");
+            assert_eq!([tag(gb_us), tag(gb_tr), tag(gb_dvorak)].map(Option::unwrap), ["GB", "TR", "Uni"]);
+        }
     }
 
     #[test]
