@@ -540,6 +540,8 @@ pub struct ControlsPanel {
     asked_light: Option<(f32, u64)>,
     /// The same for the volume.
     asked_volume: Option<(f32, u64)>,
+    /// On the way to the next screen: its brightness isn't known yet.
+    switching: bool,
     page: usize,
     /// Where the pages are scrolled to while the wheel glides between them
     /// (DIP); none when the page is simply the one chosen.
@@ -568,6 +570,7 @@ impl ControlsPanel {
             wheel_rest: 0,
             asked_light: None,
             asked_volume: None,
+            switching: false,
             page: 0,
             page_scroll: None,
             detail: None,
@@ -621,7 +624,7 @@ impl ControlsPanel {
     fn wheel_slider(&mut self, s: Slider, delta: i32) -> bool {
         let level = self.state.as_ref().and_then(|st| match s {
             Slider::Volume => st.volume.map(|(v, _)| v),
-            Slider::Brightness => st.brightness,
+            Slider::Brightness => st.brightness.filter(|_| !self.switching),
             Slider::App(_) => None,
         });
         let Some(level) = level else { return false };
@@ -649,6 +652,7 @@ impl ControlsPanel {
 
     /// A fresh state from the service.
     fn take(&mut self, s: ControlsState) {
+        self.switching = false;
         // Another screen has a brightness of its own, and a change that failed
         // shows what the screen really has.
         if s.error.is_some() || self.state.as_ref().is_some_and(|old| old.screen != s.screen) {
@@ -1276,6 +1280,8 @@ impl Panel for ControlsPanel {
         // Dropping the service ends its thread.
         self.service = None;
         self.dragging = None;
+        // What was asked for is the old service's: the next one reads anew.
+        (self.asked_light, self.asked_volume, self.switching) = (None, None, false);
         self.last_send = None;
         self.outputs_open = false;
         self.outputs_scroll = 0.0;
@@ -1337,6 +1343,7 @@ impl Panel for ControlsPanel {
             CtlAction::PickOutput(i) => self.pick_output(*i),
             CtlAction::SwitchScreen => {
                 self.act(ControlAction::SwitchScreen);
+                self.switching = true;
                 false
             }
             CtlAction::SpeakerMute => {
@@ -1641,7 +1648,9 @@ mod tests {
         assert!(c.slide(Slider::Brightness, 0.2, false) && c.slide(Slider::Brightness, 0.2, true));
         c.take(on(Screen::BuiltIn, 0.55));
         assert_eq!(light(&c), Some(0.2));
-        // The next screen starts from its own.
+        // The next screen starts from its own, once that is known.
+        c.switching = true;
+        assert!(!c.wheel_slider(Slider::Brightness, 120));
         c.take(on(Screen::External(0), 0.8));
         assert_eq!(light(&c), Some(0.8));
         // A change that failed isn't kept either.
