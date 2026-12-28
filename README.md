@@ -194,7 +194,7 @@ one, or follow the mouse.
 | Alt+Space | Search. Enter opens, Ctrl+Enter shows the file's folder, Ctrl+Backspace deletes a word, Esc closes |
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc nothing |
 | Ctrl+Shift+Space, or Alt+` | Opens and closes the island. Off at first: **Settings, Behaviour**, "Open island key" |
-| Alt+1, Alt+2… | Opens the first tabs, and closes the island again. Off at first: `tab_keys = 2` under `[island]` in `config.toml` gives the first two a key, up to 9 |
+| Alt+1, Alt+2… | Opens the first tabs, and closes the island again. Off at first: **Settings, Behaviour**, "Tab keys" says how many tabs get one, up to 9 |
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
 | Windows key, Win+S | The dock's own Start and Search, once you choose them |

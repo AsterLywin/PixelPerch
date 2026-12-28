@@ -845,3 +845,5 @@ Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
 Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Tab keys	索引標籤按鍵
+Tabs that Alt+1, Alt+2… open; 0 is off	用 Alt+1、Alt+2… 開啟的索引標籤數量；0 為關閉

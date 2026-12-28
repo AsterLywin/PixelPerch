@@ -606,7 +606,9 @@ Sunset
 Support PixelPerch
 Synced lyrics
 System properties
+Tab keys
 Tabs
+Tabs that Alt+1, Alt+2… open; 0 is off
 Task Manager
 Task Manager order
 Task Manager rows
