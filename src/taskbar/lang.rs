@@ -116,7 +116,7 @@ fn keyboard_tag(
         // With everything taken, a number tells it apart: GB2.
         let tag = tag.or_else(|| {
             let t = region(h).or_else(|| own(h)).or_else(start)?;
-            (2..10).map(|n| format!("{t}{n}")).find(free)
+            (2..).map(|n: u32| format!("{t}{n}")).find(free)
         });
         if h == hkl {
             return tag;
@@ -500,6 +500,10 @@ mod tests {
         let tags = |name: &dyn Fn(isize) -> Option<String>| all.map(|h| keyboard_tag(h, &all, |h| country(h & 0xFFFF), |h| country(h >> 16), name).unwrap());
         assert_eq!(tags(&|_| Some("United Kingdom".into())), ["US", "GB", "UNI", "GB2"]);
         assert_eq!(tags(&|_| Some("\u{b7}".into())), ["US", "GB", "GB2", "GB3"], "a name without letters is none");
+        let many: Vec<isize> = (0..12).map(|n| (n << 16) | 0x0409).collect();
+        let us = |_: isize| Some("US".to_string());
+        let shown: HashSet<String> = many.iter().map(|&h| keyboard_tag(h, &many, us, us, us).unwrap()).collect();
+        assert_eq!(shown.len(), many.len(), "however many there are");
     }
 
     #[test]
