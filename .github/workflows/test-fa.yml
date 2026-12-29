@@ -1,0 +1,14 @@
+name: Test Persian branch
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/persian-translation
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
