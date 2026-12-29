@@ -448,6 +448,18 @@ fn pixels_of(src: &IWICBitmapSource) -> Result<(u32, u32, Vec<u8>)> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn shell_name_strips_exe_and_capitalizes_lowercase_stems() {
+        assert_eq!(clean_shell_name("explorer.exe".into()), "Explorer");
+        assert_eq!(clean_shell_name("slack.exe".into()), "Slack");
+        assert_eq!(clean_shell_name("OUTLOOK.EXE".into()), "Outlook");
+        assert_eq!(clean_shell_name("NOTEPAD.EXE".into()), "Notepad");
+        assert_eq!(clean_shell_name("OBS.EXE".into()), "OBS");
+        assert_eq!(clean_shell_name("iTunes.exe".into()), "iTunes");
+        assert_eq!(clean_shell_name("Firefox".into()), "Firefox");
+        assert_eq!(clean_shell_name(".exe".into()), ".exe");
+    }
+
     /// A 32-bit top-down BMP of premultiplied BGRA pixels, to look at.
     fn save_bmp(path: &std::path::Path, w: u32, h: u32, px: &[u8]) {
         let mut f = Vec::new();
@@ -691,6 +703,31 @@ pub fn opens(entry: &str) -> bool {
     item.is_ok()
 }
 
+/// Cleans a shell display name: strips a trailing `.exe` (case-insensitive)
+/// when a non-empty stem remains, capitalizes all-lowercase stems (e.g.
+/// `explorer.exe` -> `Explorer`), and title-cases all-uppercase stems longer
+/// than 3 characters (e.g. `OUTLOOK.EXE` -> `Outlook`) while keeping short
+/// acronyms like `OBS` or mixed-case names like `iTunes`.
+fn clean_shell_name(name: String) -> String {
+    let Some(stem) = name.len().checked_sub(4).and_then(|n| {
+        (n > 0 && name[n..].eq_ignore_ascii_case(".exe")).then(|| &name[..n])
+    }) else {
+        return name;
+    };
+    if !stem.chars().any(char::is_uppercase) {
+        let mut chars = stem.chars();
+        if let Some(first) = chars.next() {
+            return first.to_uppercase().chain(chars).collect();
+        }
+    } else if stem.chars().count() > 3 && !stem.chars().any(char::is_lowercase) {
+        let mut chars = stem.chars();
+        if let Some(first) = chars.next() {
+            return first.to_uppercase().chain(chars.flat_map(char::to_lowercase)).collect();
+        }
+    }
+    stem.to_string()
+}
+
 /// An app's name as Start shows it.
 pub fn shell_name(source: &str) -> Option<String> {
     unsafe {
@@ -698,7 +735,7 @@ pub fn shell_name(source: &str) -> Option<String> {
         let p = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
         let s = p.to_string().ok();
         windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
-        s.filter(|s| !s.is_empty())
+        s.filter(|s| !s.is_empty()).map(clean_shell_name)
     }
 }
 
