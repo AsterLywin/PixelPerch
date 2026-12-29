@@ -17,7 +17,7 @@ About this PC	درباره این رایانه
 Accent colour	رنگ تأکیدی
 Accessibility	دسترس‌پذیری
 Activation	فعال‌سازی
-Add a time, like 6pm or tomorrow	زمانی اضافه کنید، مثل ۶ عصر یا فردا
+Add a time, like 6pm or tomorrow	زمانی اضافه کنید، مثل 6pm یا tomorrow
 Airplane mode	حالت هواپیما
 All	همه
 All apps	همه برنامه‌ها
@@ -745,7 +745,7 @@ Not connected	متصل نیست
 Mono	مونو
 Quick settings button	دکمهٔ تنظیمات سریع
 Never	هرگز
-Add a reminder, e.g. Meeting 15:30	یادآوری اضافه کنید، مثلاً جلسه ۱۵:۳۰
+Add a reminder, e.g. Meeting 15:30	یادآوری اضافه کنید، مثلاً جلسه 15:30
 Volume, Wi-Fi and more in one click	صدا، Wi-Fi و بیشتر با یک کلیک
 Desktop PCs only	فقط رایانه‌های رومیزی
 Find an app	یافتن برنامه
@@ -756,7 +756,7 @@ None. Use the button on a clipboard item to skip its app.	هیچ‌کدام. ب�
 Ready to paste; each one is saved in your Screenshots folder too	آمادهٔ چسباندن؛ هرکدام در پوشهٔ Screenshots شما هم ذخیره می‌شود
 Without it, right-click the island for Settings and Quit	بدون آن، برای تنظیمات و خروج روی جزیره راست‌کلیک کنید
 AI apps on this PC, a website, or any program	برنامه‌های هوش مصنوعی روی این رایانه، یک وب‌سایت یا هر برنامه‌ای
-Add a task, e.g. Pay rent friday	کاری اضافه کنید، مثلاً پرداخت اجاره جمعه
+Add a task, e.g. Pay rent friday	کاری اضافه کنید، مثلاً پرداخت اجاره friday
 Add your own	افزودن مورد دلخواه
 Apps show up here once they play something.	برنامه‌ها پس از پخش چیزی اینجا نمایش داده می‌شوند.
 Assistants	دستیارها
