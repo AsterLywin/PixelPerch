@@ -1,5 +1,7 @@
 name: Test Persian branch
 on:
+  push:
+    branches: [ci-test-fa]
   workflow_dispatch:
 permissions:
   contents: read
