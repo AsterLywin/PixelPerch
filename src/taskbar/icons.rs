@@ -458,6 +458,10 @@ mod tests {
         assert_eq!(clean_shell_name("iTunes.exe".into()), "iTunes");
         assert_eq!(clean_shell_name("Firefox".into()), "Firefox");
         assert_eq!(clean_shell_name(".exe".into()), ".exe");
+        assert_eq!(clean_shell_name("工具箱".into()), "工具箱");
+        assert_eq!(clean_shell_name("音乐".into()), "音乐");
+        assert_eq!(clean_shell_name("Müzik".into()), "Müzik");
+        assert_eq!(clean_shell_name("工具箱.exe".into()), "工具箱");
     }
 
     /// A 32-bit top-down BMP of premultiplied BGRA pixels, to look at.
@@ -710,7 +714,7 @@ pub fn opens(entry: &str) -> bool {
 /// acronyms like `OBS` or mixed-case names like `iTunes`.
 fn clean_shell_name(name: String) -> String {
     let Some(stem) = name.len().checked_sub(4).and_then(|n| {
-        (n > 0 && name[n..].eq_ignore_ascii_case(".exe")).then(|| &name[..n])
+        (n > 0 && name.get(n..).is_some_and(|s| s.eq_ignore_ascii_case(".exe"))).then(|| &name[..n])
     }) else {
         return name;
     };
