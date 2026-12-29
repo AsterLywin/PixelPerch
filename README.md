@@ -10,7 +10,7 @@
 [![Stars](https://img.shields.io/github/stars/Rover1218/PixelPerch?style=flat&color=EAB308)](https://github.com/Rover1218/PixelPerch/stargazers)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Windows 11 and 10, x64 and ARM64](https://img.shields.io/badge/Windows-11%20%7C%2010%20%C2%B7%20x64%20%7C%20ARM64-0078D4)
-[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/wv94T8DtTW)
+[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/HwNubv9J5U)
 [![CodeRabbit reviews](https://img.shields.io/coderabbit/prs/github/Rover1218/PixelPerch?label=CodeRabbit%20reviews&color=FF570A)](https://www.coderabbit.ai)
 
 ### [⬇ Download](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) · [Microsoft Store](https://apps.microsoft.com/detail/9P2959VB9726) · [What's new](https://github.com/Rover1218/PixelPerch/releases/latest)
@@ -44,7 +44,7 @@ in the place of the taskbar, and a Start, a Search and an Alt+Tab of its own.
 
 New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**. All three are off until you switch them on.
 
-<a href="https://discord.gg/wv94T8DtTW"><img src="docs/pictures/discord.png" alt="Join our Discord: get help, show your desktop, and build PixelPerch with us"></a>
+<a href="https://discord.gg/HwNubv9J5U"><img src="docs/pictures/discord.png" alt="Join our Discord: get help, show your desktop, and build PixelPerch with us"></a>
 
 > **Free here on GitHub, forever.** The Microsoft Store version costs a one-time
 > **1.99 USD**. It is the same app with the same features and the same updates.
@@ -449,7 +449,7 @@ it is the setup. How the code is put together and how releases are made is in
 
 ## Contributing
 
-Want to help? Thank you! Come and talk to us on [Discord](https://discord.gg/wv94T8DtTW), about PixelPerch and
+Want to help? Thank you! Come and talk to us on [Discord](https://discord.gg/HwNubv9J5U), about PixelPerch and
 new projects too. No plugins, and please ask before you build a new tab: we'll
 usually say no. Here is how it works:
 

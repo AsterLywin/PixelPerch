@@ -9,7 +9,7 @@ welcome.
   with what you did, what happened, and your PixelPerch and Windows versions.
 - **Have an idea or a question?** Start a
   [discussion](https://github.com/Rover1218/PixelPerch/discussions) first, or ask
-  on [Discord](https://discord.gg/wv94T8DtTW).
+  on [Discord](https://discord.gg/HwNubv9J5U).
 - **Want to build a new tab?** Please ask in a discussion before you start. We
   usually say no, however good it is: every tab has to be kept working,
   translated and tested with each version. There is no plugin system either.
