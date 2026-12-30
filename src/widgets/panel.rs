@@ -417,7 +417,8 @@ impl WidgetsPanel {
                 }
             }
         }
-        hits.push(HitRegion { rect: head, action: Action::Widget(WidgetAction::CustomTime), drag: false });
+        // As wide as a long word may be drawn, not only as the field.
+        hits.push(HitRegion { rect: RectF { x: r.x + 4.0, w: r.w - 8.0, ..head }, action: Action::Widget(WidgetAction::CustomTime), drag: false });
         let list = minute_columns(inner) == 1;
         for (m, b) in MINUTES.into_iter().zip(minute_rows(inner)) {
             p.round_rect(b, (b.h / 2.0).min(14.0), faint(theme.text, BUTTON_ALPHA));
