@@ -7,6 +7,7 @@ use super::sky::Sky;
 use crate::calendar::dates::Day;
 use crate::config::TempUnit;
 use crate::events::{AppEvent, EventSender};
+use crate::i18n::{Lang, current};
 use crate::log;
 use crate::net::{Net, url_encode};
 
@@ -181,10 +182,65 @@ fn parse_report(place: Place, v: &Value) -> Option<Report> {
     Some(Report { place: place.name, country: place.country, now: num(now, "temperature_2m")?, feels: num(now, "apparent_temperature")?, sky, words, is_day, days })
 }
 
-/// The places called `name`; `None` without an answer.
+/// The language the place index is asked in for `lang`. It has no regional
+/// variants, so both Chinese languages are "zh" and Brazilian Portuguese
+/// is "pt"; a language it does not know falls back to English there.
+fn geocode_language(lang: Lang) -> &'static str {
+    match lang {
+        Lang::PtBr => "pt",
+        Lang::ZhCn | Lang::ZhTw => "zh",
+        _ => lang.code(),
+    }
+}
+
+/// The language a name written in a non-Latin script is most likely in, so
+/// it can be looked up even when the interface is in another language.
+/// Kanji alone read as Chinese: with a Japanese interface that language is
+/// asked first anyway (see `search_languages`).
+fn script_language(name: &str) -> Option<&'static str> {
+    name.chars().find_map(|c| match c {
+        '\u{3040}'..='\u{30ff}' => Some("ja"),
+        '\u{ac00}'..='\u{d7a3}' => Some("ko"),
+        '\u{4e00}'..='\u{9fff}' => Some("zh"),
+        '\u{0400}'..='\u{04ff}' => Some("ru"),
+        '\u{0590}'..='\u{05ff}' => Some("he"),
+        '\u{0900}'..='\u{097f}' => Some("hi"),
+        _ => None,
+    })
+}
+
+/// The languages to ask the place index in for `name`, best first. The
+/// index matches a name only in the language asked for, so a Chinese name
+/// asked for in English finds nothing: the interface language goes first,
+/// then the name's own script, then English. With an English interface a
+/// non-Latin name goes in its own script first, as English cannot match it.
+fn search_languages(name: &str, lang: Lang) -> Vec<&'static str> {
+    let ui = geocode_language(lang);
+    let script = script_language(name);
+    let order = match script {
+        Some(s) if ui == "en" => [Some(s), Some(ui), Some("en")],
+        _ => [Some(ui), script, Some("en")],
+    };
+    let mut out: Vec<&'static str> = Vec::new();
+    for language in order.into_iter().flatten() {
+        if !out.contains(&language) {
+            out.push(language);
+        }
+    }
+    out
+}
+
+/// The places called `name`; `None` without an answer. Asked in each of
+/// `search_languages` until one of them finds something.
 fn search(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Vec<Hit>>> {
-    let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language=en&format=json", url_encode(name));
-    Ok(net.json(&find)?.map(|v| parse_hits(&v)))
+    for language in search_languages(name, current()) {
+        let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language={language}&format=json", url_encode(name));
+        let Some(hits) = net.json(&find)?.map(|v| parse_hits(&v)) else { return Ok(None) };
+        if !hits.is_empty() {
+            return Ok(Some(hits));
+        }
+    }
+    Ok(Some(Vec::new()))
 }
 
 /// The one place `asked` means: "London", or "London, Ontario, Canada" as
@@ -303,6 +359,23 @@ mod tests {
     }
 
     #[test]
+    fn a_place_is_looked_up_in_a_language_that_can_match_its_name() {
+        assert_eq!(geocode_language(Lang::ZhTw), "zh");
+        assert_eq!(geocode_language(Lang::ZhCn), "zh");
+        assert_eq!(geocode_language(Lang::PtBr), "pt");
+        assert_eq!(geocode_language(Lang::Ja), "ja");
+        // The interface language first, then the name's script, then English.
+        assert_eq!(search_languages("Shenzhen", Lang::ZhTw), ["zh", "en"]);
+        assert_eq!(search_languages("London", Lang::En), ["en"]);
+        assert_eq!(search_languages("東京", Lang::Ja), ["ja", "zh", "en"]);
+        // An English interface cannot match a non-Latin name, so its own
+        // script goes first.
+        assert_eq!(search_languages("深圳", Lang::En), ["zh", "en"]);
+        assert_eq!(search_languages("Москва", Lang::En), ["ru", "en"]);
+        assert_eq!(search_languages("서울", Lang::En), ["ko", "en"]);
+    }
+
+    #[test]
     fn degrees_round_in_either_unit() {
         assert_eq!(degrees(9.4, false), "9°");
         assert_eq!(degrees(-0.4, false), "0°");
@@ -326,6 +399,11 @@ mod tests {
         let r = look_up("London").unwrap().unwrap();
         assert_eq!((r.place.as_str(), r.country.as_str(), r.days.len()), ("London", "GB", DAYS + 1));
         assert_eq!(look_up("Qqzzxxyyvv").unwrap(), Err(Trouble::NoSuchPlace));
+        // A Chinese name, asked for in Chinese even with an English
+        // interface. (The index is in simplified Chinese, so a traditional
+        // name such as 澳門 still finds nothing.)
+        let shenzhen = look_up("深圳").unwrap().unwrap();
+        assert_eq!(shenzhen.country.as_str(), "CN");
         let canada = look_up("London, Ontario, Canada").unwrap().unwrap();
         assert_eq!((canada.place.as_str(), canada.country.as_str()), ("London", "CA"));
         // A name that many Chinese towns have.
