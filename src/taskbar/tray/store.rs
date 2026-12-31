@@ -56,21 +56,13 @@ impl<I: Clone> TrayStore<I> {
             }
             (NIM_ADD, Some(i)) if self.adopted.contains(&id) => {
                 self.adopted.retain(|a| *a != id);
-                self.snapshot_backed.retain(|s| s.id != id);
+                self.clear_snapshot_fields(id, m.flags);
                 // Its version was a guess; the app says it next, if it has one.
                 self.icons[i] = TrayIcon { version: 0, ..updated(self.icons[i].clone(), m, icon) };
                 (true, true)
             }
             (NIM_MODIFY, Some(i)) => {
-                if let Some(sb) = self.snapshot_backed.iter_mut().find(|s| s.id == id) {
-                    if m.flags & NIF_ICON != 0 {
-                        sb.icon = false;
-                    }
-                    if m.flags & NIF_TIP != 0 {
-                        sb.tip = false;
-                    }
-                }
-                self.snapshot_backed.retain(|s| s.icon || s.tip);
+                self.clear_snapshot_fields(id, m.flags);
                 self.icons[i] = updated(self.icons[i].clone(), m, icon);
                 (true, true)
             }
@@ -122,6 +114,19 @@ impl<I: Clone> TrayStore<I> {
         true
     }
 
+    /// Clears snapshot eligibility for fields supplied in `flags`.
+    fn clear_snapshot_fields(&mut self, id: TrayId, flags: u32) {
+        if let Some(sb) = self.snapshot_backed.iter_mut().find(|s| s.id == id) {
+            if flags & NIF_ICON != 0 {
+                sb.icon = false;
+            }
+            if flags & NIF_TIP != 0 {
+                sb.tip = false;
+            }
+        }
+        self.snapshot_backed.retain(|s| s.icon || s.tip);
+    }
+
     /// Adopted icons with at least one field still backed by a saved snapshot.
     pub fn snapshot_backed(&self) -> Vec<TrayId> {
         self.snapshot_backed.iter().filter(|s| s.icon || s.tip).map(|s| s.id).collect()
@@ -170,7 +175,7 @@ impl<I: Clone> TrayStore<I> {
         let kept: Vec<TrayIcon<I>> = self.icons.iter().filter(|t| !gone(t)).cloned().collect();
         self.icons = kept;
         self.adopted.retain(|a| !ids.contains(a));
-        self.snapshot_backed.retain(|s| !ids.contains(&s.id));
+        self.snapshot_backed.retain(|s| self.icons.iter().any(|t| t.id == s.id));
         self.icons.len() != before
     }
 
@@ -396,5 +401,20 @@ mod tests {
         assert!(s.snapshot_backed().is_empty());
         assert!(!s.refresh_adopted(TrayId::Window(1, 1), Some(1), Some("stale".into())));
         assert_eq!((s.icons()[0].icon, s.icons()[0].tip.as_str()), (Some(5), "live"));
+    }
+
+    #[test]
+    fn a_partial_add_keeps_unsupplied_snapshot_fields_refreshable() {
+        let id = TrayId::Window(1, 1);
+        let held = TrayIcon { id, hwnd: 1, uid: 1, callback: 0, icon: Some(1), tip: "offline".into(), hidden: false, version: 3, exe: "qq.exe".into() };
+        let mut s: TrayStore<u8> = TrayStore::default();
+        assert!(s.adopt(held));
+        let partial_add = parse_tray(&nid(0, 956, NIF_TIP, 1, 1, 0, 0, "live tip", 0, 0, 0, None)).unwrap();
+        assert_eq!(s.apply(&partial_add, None, "qq.exe"), (true, true));
+        assert!(s.adopted().is_empty());
+        assert!(!s.drop_adopted(&[id]));
+        assert_eq!(s.snapshot_backed(), vec![id]);
+        assert!(s.refresh_adopted(id, Some(2), Some("stale".into())));
+        assert_eq!((s.icons()[0].icon, s.icons()[0].tip.as_str()), (Some(2), "live tip"));
     }
 }
