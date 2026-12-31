@@ -198,6 +198,10 @@ fn geocode_language(lang: Lang) -> &'static str {
 /// Kanji alone read as Chinese: with a Japanese interface that language is
 /// asked first anyway (see `search_languages`).
 fn script_language(name: &str) -> Option<&'static str> {
+    // Kana anywhere means Japanese, even after kanji: 富士見ヶ丘.
+    if name.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c)) {
+        return Some("ja");
+    }
     name.chars().find_map(|c| match c {
         '\u{3040}'..='\u{30ff}' => Some("ja"),
         '\u{ac00}'..='\u{d7a3}' => Some("ko"),
@@ -384,6 +388,7 @@ mod tests {
         assert_eq!(search_languages("Shenzhen", Lang::ZhTw), ["zh", "en"]);
         assert_eq!(search_languages("London", Lang::En), ["en"]);
         assert_eq!(search_languages("東京", Lang::Ja), ["ja", "zh", "en"]);
+        assert_eq!(search_languages("富士見ヶ丘", Lang::En), ["ja", "en"]);
         // An English interface cannot match a non-Latin name, so its own
         // script goes first.
         assert_eq!(search_languages("深圳", Lang::En), ["zh", "en"]);
