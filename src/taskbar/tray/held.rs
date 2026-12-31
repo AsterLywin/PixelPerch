@@ -75,10 +75,14 @@ pub enum Whose {
     Explorer,
 }
 
+/// Maximum decode retries for the same failing saved PNG bytes.
+const MAX_PNG_RETRIES: u8 = 3;
+
 /// The last saved registry look seen for an adopted icon.
 struct AdoptedLook {
     key: String,
     png: Option<(usize, u64)>,
+    failed_png: Option<((usize, u64), u8)>,
     tip: String,
 }
 
@@ -93,12 +97,41 @@ fn png_stamp(png: Option<&[u8]>) -> Option<(usize, u64)> {
     Some((bytes.len(), hash))
 }
 
-/// Whether the saved picture or tip changed; a temporarily missing picture
-/// (`None`) never replaces a known one.
-fn look_changed(prev_png: Option<(usize, u64)>, prev_tip: &str, next_png: Option<(usize, u64)>, next_tip: &str) -> (bool, bool) {
-    let png_changed = next_png.is_some() && next_png != prev_png;
-    let tip_changed = next_tip != prev_tip;
+/// Whether `next_png` should be decoded given the last decoded and failed stamps.
+fn should_decode_png(prev_png: Option<(usize, u64)>, failed_png: Option<((usize, u64), u8)>, next_png: Option<(usize, u64)>) -> bool {
+    let Some(stamp) = next_png else { return false };
+    if prev_png == Some(stamp) {
+        return false;
+    }
+    !matches!(failed_png, Some((failed_stamp, tries)) if failed_stamp == stamp && tries >= MAX_PNG_RETRIES)
+}
+
+/// Whether the saved picture or tip changed; a missing/unreadable picture or
+/// tooltip (`None`) never replaces a known one.
+fn look_changed(
+    prev_png: Option<(usize, u64)>,
+    failed_png: Option<((usize, u64), u8)>,
+    prev_tip: &str,
+    next_png: Option<(usize, u64)>,
+    next_tip: Option<&str>,
+) -> (bool, bool) {
+    let png_changed = should_decode_png(prev_png, failed_png, next_png);
+    let tip_changed = matches!(next_tip, Some(t) if t != prev_tip);
     (png_changed, tip_changed)
+}
+
+/// Records the outcome of decoding saved PNG bytes for `stamp`.
+fn record_png_outcome(look: &mut AdoptedLook, stamp: (usize, u64), decoded: bool) {
+    if decoded {
+        look.png = Some(stamp);
+        look.failed_png = None;
+    } else {
+        let tries = match look.failed_png {
+            Some((prev, n)) if prev == stamp => n.saturating_add(1).min(MAX_PNG_RETRIES),
+            _ => 1,
+        };
+        look.failed_png = Some((stamp, tries));
+    }
 }
 
 /// Looks for icons only Explorer holds, again and again: what is slow to
@@ -186,7 +219,7 @@ impl Finder {
         for (&id, look) in &self.adopted_looks {
             let (tip, png) = settings::read_look(&look.key);
             let next_stamp = png_stamp(png.as_deref());
-            let (png_changed, tip_changed) = look_changed(look.png, &look.tip, next_stamp, &tip);
+            let (png_changed, tip_changed) = look_changed(look.png, look.failed_png, &look.tip, next_stamp, tip.as_deref());
             if !png_changed && !tip_changed {
                 continue;
             }
@@ -197,7 +230,7 @@ impl Finder {
                 id,
                 png: png_changed.then_some(png).flatten(),
                 stamp: png_changed.then_some(next_stamp).flatten(),
-                tip: tip_changed.then_some(tip),
+                tip: tip_changed.then_some(tip).flatten(),
             });
         }
         if pending.is_empty() {
@@ -209,7 +242,7 @@ impl Finder {
             let icon = p.png.as_deref().and_then(icon_from_png);
             if let Some(look) = self.adopted_looks.get_mut(&p.id) {
                 if let Some(stamp) = p.stamp {
-                    look.png = Some(stamp);
+                    record_png_outcome(look, stamp, icon.is_some());
                 }
                 if let Some(ref tip) = p.tip {
                     look.tip.clone_from(tip);
@@ -273,7 +306,13 @@ pub fn ask_again(hwnds: &[u32]) {
 
 fn held_icon(s: &IconSetting, w: &Owner, uid: u32) -> (Icon, AdoptedLook) {
     let (tip, png) = read_look(&s.key);
-    let look = AdoptedLook { key: s.key.clone(), png: png_stamp(png.as_deref()), tip: tip.clone() };
+    let tip = tip.unwrap_or_default();
+    let stamp = png_stamp(png.as_deref());
+    let pic = png.and_then(|b| icon_from_png(&b));
+    let mut look = AdoptedLook { key: s.key.clone(), png: None, failed_png: None, tip: tip.clone() };
+    if let Some(st) = stamp {
+        record_png_outcome(&mut look, st, pic.is_some());
+    }
     let hwnd = HWND(wide_handle(w.hwnd) as *mut _);
     // Any message reaches an ordinary app, so only an admin app's can be told.
     let callback = if w.pid == std::process::id() {
@@ -289,7 +328,7 @@ fn held_icon(s: &IconSetting, w: &Owner, uid: u32) -> (Icon, AdoptedLook) {
         hwnd: w.hwnd,
         uid,
         callback: callback.unwrap_or(0),
-        icon: png.and_then(|b| icon_from_png(&b)),
+        icon: pic,
         tip,
         hidden: false,
         // Not kept either: with this one the app gets every message it may be
@@ -377,13 +416,19 @@ fn holds(explorer: HWND, hwnd: u32, uid: u32) -> bool {
 
 fn held_guid_icon(s: &IconSetting, guid: u128) -> (Icon, AdoptedLook) {
     let (tip, png) = read_look(&s.key);
-    let look = AdoptedLook { key: s.key.clone(), png: png_stamp(png.as_deref()), tip: tip.clone() };
+    let tip = tip.unwrap_or_default();
+    let stamp = png_stamp(png.as_deref());
+    let pic = png.and_then(|b| icon_from_png(&b));
+    let mut look = AdoptedLook { key: s.key.clone(), png: None, failed_png: None, tip: tip.clone() };
+    if let Some(st) = stamp {
+        record_png_outcome(&mut look, st, pic.is_some());
+    }
     let icon = Icon {
         id: TrayId::Guid(guid),
         hwnd: 0,
         uid: 0,
         callback: 0,
-        icon: png.and_then(|b| icon_from_png(&b)),
+        icon: pic,
         tip,
         hidden: false,
         version: VERSION_3,
@@ -488,11 +533,31 @@ mod tests {
     fn a_changed_saved_picture_or_tip_is_noticed_and_an_unchanged_one_is_not() {
         let a = png_stamp(Some(b"gray"));
         let b = png_stamp(Some(b"color"));
-        assert_eq!(look_changed(a, "offline", a, "offline"), (false, false));
-        assert_eq!(look_changed(None, "offline", b, "offline"), (true, false));
-        assert_eq!(look_changed(a, "offline", b, "offline"), (true, false));
-        assert_eq!(look_changed(a, "offline", None, "offline"), (false, false), "a missing snapshot never blanks an icon");
-        assert_eq!(look_changed(a, "offline", a, "online"), (false, true));
+        assert_eq!(look_changed(a, None, "offline", a, Some("offline")), (false, false));
+        assert_eq!(look_changed(None, None, "offline", b, Some("offline")), (true, false));
+        assert_eq!(look_changed(a, None, "offline", b, Some("offline")), (true, false));
+        assert_eq!(look_changed(a, None, "offline", None, Some("offline")), (false, false), "a missing snapshot never blanks an icon");
+        assert_eq!(look_changed(a, None, "offline", a, Some("online")), (false, true));
+        assert_eq!(look_changed(a, None, "offline", a, None), (false, false), "an unreadable tooltip preserves the previous one");
+        assert_eq!(look_changed(a, None, "offline", a, Some("")), (false, true), "an explicitly empty tooltip applies");
+    }
+
+    #[test]
+    fn a_failed_saved_picture_retries_until_the_cap_then_accepts_new_bytes() {
+        let old = png_stamp(Some(b"old")).unwrap();
+        let bad = png_stamp(Some(b"bad")).unwrap();
+        let fresh = png_stamp(Some(b"fresh")).unwrap();
+        let mut look = AdoptedLook { key: String::new(), png: Some(old), failed_png: None, tip: String::new() };
+        for expected in 1..=MAX_PNG_RETRIES {
+            assert!(should_decode_png(look.png, look.failed_png, Some(bad)));
+            record_png_outcome(&mut look, bad, false);
+            assert_eq!(look.png, Some(old));
+            assert_eq!(look.failed_png, Some((bad, expected)));
+        }
+        assert!(!should_decode_png(look.png, look.failed_png, Some(bad)), "stops retrying after MAX_PNG_RETRIES");
+        assert!(should_decode_png(look.png, look.failed_png, Some(fresh)), "new bytes are tried immediately");
+        record_png_outcome(&mut look, fresh, true);
+        assert_eq!((look.png, look.failed_png), (Some(fresh), None));
     }
 
     /// Live check (run with --ignored): with the tray just started, what
