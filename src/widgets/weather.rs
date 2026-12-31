@@ -232,10 +232,14 @@ fn search_languages(name: &str, lang: Lang) -> Vec<&'static str> {
 
 /// The places called `name`; `None` without an answer. Asked in each of
 /// `search_languages` until one of them finds something.
+fn search_in(net: &Net, name: &str, most: usize, language: &str) -> windows::core::Result<Option<Vec<Hit>>> {
+    let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language={language}&format=json", url_encode(name));
+    Ok(net.json(&find)?.map(|v| parse_hits(&v)))
+}
+
 fn search(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Vec<Hit>>> {
     for language in search_languages(name, current()) {
-        let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language={language}&format=json", url_encode(name));
-        let Some(hits) = net.json(&find)?.map(|v| parse_hits(&v)) else { return Ok(None) };
+        let Some(hits) = search_in(net, name, most, language)? else { return Ok(None) };
         if !hits.is_empty() {
             return Ok(Some(hits));
         }
@@ -243,13 +247,25 @@ fn search(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Ve
     Ok(Some(Vec::new()))
 }
 
+/// The first hit, across one list of hits per language asked, that `rest`
+/// ("Ontario, Canada") says is the place meant. A label saved in English
+/// only matches the English list, so earlier lists must not stop the search.
+fn first_matching<'a>(lists: &'a [Vec<Hit>], rest: &str) -> Option<&'a Hit> {
+    lists.iter().flatten().find(|h| h.is_in(rest))
+}
+
 /// The one place `asked` means: "London", or "London, Ontario, Canada" as
 /// chosen from `find`'s list.
 fn locate(net: &Net, asked: &str) -> windows::core::Result<Result<Place, Trouble>> {
     if let Some((name, rest)) = asked.split_once(',').filter(|(n, r)| !n.trim().is_empty() && !r.trim().is_empty()) {
-        let Some(hits) = search(net, name.trim(), MOST_PLACES)? else { return Ok(Err(Trouble::Offline)) };
-        if let Some(h) = hits.into_iter().find(|h| h.is_in(rest)) {
-            return Ok(Ok(h.place));
+        let name = name.trim();
+        let mut lists = Vec::new();
+        for language in search_languages(name, current()) {
+            let Some(hits) = search_in(net, name, MOST_PLACES, language)? else { return Ok(Err(Trouble::Offline)) };
+            lists.push(hits);
+            if let Some(h) = first_matching(&lists, rest) {
+                return Ok(Ok(Place { name: h.place.name.clone(), country: h.place.country.clone(), at: h.place.at }));
+            }
         }
     }
     let Some(hits) = search(net, asked, 1)? else { return Ok(Err(Trouble::Offline)) };
@@ -387,6 +403,20 @@ mod tests {
     fn unknown_codes_still_have_a_picture() {
         assert_eq!(describe(95).0, Sky::Storm);
         assert_eq!(describe(1234).0, Sky::Cloudy);
+    }
+
+    #[test]
+    fn a_saved_english_label_matches_in_the_english_list() {
+        let hit = |region: &str, country: &str| Hit {
+            place: Place { name: "Paris".into(), country: "FR".into(), at: (48.85, 2.35) },
+            county: String::new(),
+            region: region.into(),
+            country: country.into(),
+        };
+        // German first: hits, but none the saved English suffix matches.
+        let lists = [vec![hit("Île-de-France", "Frankreich")], vec![hit("Île-de-France Region", "France")]];
+        assert_eq!(first_matching(&lists, " Île-de-France Region, France").map(|h| h.country.as_str()), Some("France"));
+        assert!(first_matching(&lists[..1], " Île-de-France Region, France").is_none());
     }
 
     /// Network check, run by hand: `cargo test weather_for_a_big_city -- --ignored`.
