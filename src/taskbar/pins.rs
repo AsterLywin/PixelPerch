@@ -339,13 +339,16 @@ fn file_explorer_keys() -> PinKeys {
 }
 
 /// Whether `path` points to a classic desktop program (`.exe`), excluding
-/// unexpanded GUID prefixes, `shell:` virtual paths, and `ms-settings:` URIs.
+/// unexpanded GUID prefixes, `WindowsApps` packages, `shell:` virtual paths,
+/// and `ms-settings:` URIs.
 fn is_program_path(p: &str) -> bool {
-    !p.is_empty() && !p.starts_with('{') && p.to_ascii_lowercase().ends_with(".exe")
+    let lower = p.to_ascii_lowercase();
+    !p.is_empty() && !p.starts_with('{') && lower.ends_with(".exe") && !lower.contains("\\windowsapps\\")
 }
 
 /// The target `.exe` file for a Start menu entry, if it has one.
 /// For `.lnk` shortcuts, resolves the program it opens (never the `.lnk` itself).
+/// Desktop apps with a custom AUMID (without `!`) are resolved via `program_of_app`.
 /// Returns `None` for packaged/Store apps, virtual `shell:` folders, and `ms-settings:` pages.
 pub fn program_file(entry: &str) -> Option<String> {
     match pin_target(entry) {
@@ -353,6 +356,7 @@ pub fn program_file(entry: &str) -> Option<String> {
             let p = expand_known_folder(&id, known_folder);
             is_program_path(&p).then_some(p)
         }
+        PinTarget::App(id) if !id.contains('!') => program_of_app(&id).filter(|p| is_program_path(p)),
         PinTarget::App(_) => None,
         PinTarget::Path(p) if p.to_ascii_lowercase().ends_with(".lnk") => {
             let keys = link_keys(&p);
