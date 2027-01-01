@@ -60,6 +60,8 @@ const PLACE_ROW: f32 = 26.0;
 const RING: f32 = 104.0;
 const RING_W: f32 = 6.0;
 const MINUTES: [u32; 4] = [5, 15, 25, 60];
+/// The most minutes a typed timer may have.
+const CUSTOM_MOST: u32 = 999;
 
 const GLYPH_EDIT: char = '\u{E70F}';
 const GLYPH_PAUSE: char = '\u{E769}';
@@ -75,6 +77,8 @@ pub enum WidgetAction {
     ChoosePlace(usize),
     SwitchUnit,
     Start(u32),
+    /// Type a number of minutes of one's own.
+    CustomTime,
     PauseOrGoOn,
     Stop,
     /// Show this drive in File Explorer.
@@ -100,6 +104,8 @@ pub struct WidgetsPanel {
     waiting: bool,
     drives: Vec<Drive>,
     timer: Timer,
+    /// The minutes being typed, while they are.
+    custom: Option<Field>,
     popups: Vec<PopupKind>,
 }
 
@@ -181,6 +187,16 @@ fn place_rows(n: usize, inner: RectF) -> Vec<RectF> {
     (0..n.min(fit)).map(|i| RectF { y: inner.y + PLACES_HEAD + i as f32 * PLACE_ROW, h: PLACE_ROW - MINUTE_GAP, ..inner }).collect()
 }
 
+/// The minutes typed, when they make a timer.
+fn typed_minutes(text: &str) -> Option<u32> {
+    // A Japanese or Chinese keyboard may type the wide digits.
+    let digits: String = text.chars().map(|c| if ('０'..='９').contains(&c) { char::from(b'0' + (u32::from(c) - u32::from('０')) as u8) } else { c }).collect();
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok().filter(|m| (1..=CUSTOM_MOST).contains(m))
+}
+
 /// Whether to ask for the weather again on opening the tab.
 fn stale(asked: Option<u64>, failed: bool, now: u64) -> bool {
     let keep = if failed { RETRY_MS } else { FRESH_MS };
@@ -220,6 +236,18 @@ impl WidgetsPanel {
         self.finding = None;
         self.choices.clear();
         self.field.release();
+    }
+
+    fn stop_typing_minutes(&mut self) {
+        if let Some(mut f) = self.custom.take() {
+            f.release();
+        }
+    }
+
+    fn start(&mut self, minutes: u32, ctx: &Ctx) {
+        self.stop_typing_minutes();
+        self.timer = self.timer.start(minutes, now_ms());
+        timer::wait(self.timer, ctx.tx.clone());
     }
 
     fn draw_weather(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
@@ -373,7 +401,28 @@ impl WidgetsPanel {
         p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
         let inner = r.inset(PAD);
         let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
-        p.text(tr("Timer"), RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
+        // The name, or in its place the minutes being typed.
+        let head = RectF { y: inner.y - 2.0, h: 22.0, ..inner };
+        match &self.custom {
+            Some(f) => {
+                p.round_rect(head, head.h / 2.0, faint(theme.text, 0x2C));
+                f.draw(p, RectF { x: head.x + 10.0, w: head.w - 20.0, ..head }, "", 12.5);
+            }
+            None => {
+                // A long word for "Timer" takes the pencil's room.
+                let name = mid(13.0, 600, theme.text);
+                let (wide, room) = (p.text_width(tr("Timer"), &name).ceil() + 1.0, r.w - 8.0);
+                let pencil = wide + 12.0 <= room;
+                let w = if pencil { wide } else { room };
+                let x = r.x + (r.w - w - if pencil { 12.0 } else { 0.0 }) / 2.0;
+                p.text(tr("Timer"), RectF { x, w, ..head }, &name);
+                if pencil {
+                    p.icon(GLYPH_EDIT, RectF { x: x + w, w: 12.0, ..head }, 10.0, theme.subtext);
+                }
+            }
+        }
+        // As wide as a long word may be drawn, not only as the field.
+        hits.push(HitRegion { rect: RectF { x: r.x + 4.0, w: r.w - 8.0, ..head }, action: Action::Widget(WidgetAction::CustomTime), drag: false });
         let list = minute_columns(inner) == 1;
         for (m, b) in MINUTES.into_iter().zip(minute_rows(inner)) {
             p.round_rect(b, (b.h / 2.0).min(14.0), faint(theme.text, BUTTON_ALPHA));
@@ -424,6 +473,11 @@ impl Panel for WidgetsPanel {
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.stop_editing();
+        self.stop_typing_minutes();
+    }
+
+    fn holds_open(&self) -> bool {
+        self.custom.as_ref().is_some_and(Field::has_keyboard)
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
@@ -437,6 +491,9 @@ impl Panel for WidgetsPanel {
         let Action::Widget(a) = a else { return false };
         match a {
             WidgetAction::EditPlace => {
+                if let Some(mut f) = self.custom.take() {
+                    self.field.take_over(&mut f);
+                }
                 if !self.editing {
                     self.finding = None;
                     self.choices.clear();
@@ -459,9 +516,15 @@ impl Panel for WidgetsPanel {
                     Err(e) => log::debug(&e.to_string()),
                 }
             }
-            WidgetAction::Start(m) => {
-                self.timer = self.timer.start(*m, now_ms());
-                timer::wait(self.timer, ctx.tx.clone());
+            WidgetAction::Start(m) => self.start(*m, ctx),
+            WidgetAction::CustomTime => {
+                let mut f = self.custom.take().unwrap_or_default();
+                if self.editing {
+                    f.take_over(&mut self.field);
+                    self.stop_editing();
+                }
+                f.focus(ctx.hwnd);
+                self.custom = Some(f);
             }
             WidgetAction::PauseOrGoOn => {
                 self.timer = self.timer.pause_or_go_on(now_ms());
@@ -519,12 +582,26 @@ impl Panel for WidgetsPanel {
         Some(TICK_MS)
     }
 
-    /// Only while the place is edited: else the same click begins that.
+    /// Only while one is typed into: else the same click begins that.
     fn field(&mut self) -> Option<&mut Field> {
-        self.editing.then_some(&mut self.field)
+        self.custom.as_mut().or_else(|| self.editing.then_some(&mut self.field))
     }
 
     fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
+        if let Some(f) = &mut self.custom {
+            match c {
+                '\r' => {
+                    if let Some(m) = typed_minutes(&f.text) {
+                        self.start(m, ctx);
+                    }
+                }
+                '\u{1b}' => self.stop_typing_minutes(),
+                // Everything else is kept, also what isn't a digit: a composing
+                // keyboard takes back with Backspace what it has typed.
+                c => f.on_char(c, ctx.hwnd),
+            }
+            return true;
+        }
         if !self.field.active() {
             return false;
         }
@@ -646,6 +723,27 @@ mod tests {
         assert_eq!(words(true, 14), of("C:", "137 GB free"));
         assert_eq!(words(true, 5), of("C:", "137 GB"));
         assert_eq!(words(false, 100), of("C", "137 GB"));
+    }
+
+    #[test]
+    fn typed_minutes_start_a_timer_only_from_1_to_999() {
+        assert_eq!(typed_minutes("90"), Some(90));
+        assert_eq!(typed_minutes("007"), Some(7));
+        assert_eq!(typed_minutes("999"), Some(999));
+        assert_eq!(typed_minutes("９０"), Some(90));
+        for no in ["", "0", "000", "1000", "+5", "-5", "1.5", "ten"] {
+            assert_eq!(typed_minutes(no), None, "{no:?}");
+        }
+    }
+
+    #[test]
+    fn the_timers_name_is_clicked_to_type_minutes() {
+        for (name, custom) in [("timer-name", None), ("timer-typing", Some(Field::typed("90")))] {
+            let w = WidgetsPanel { custom, ..WidgetsPanel::new() };
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(name, 528, 202, |p| w.draw_timer(p, RectF { x: 0.0, y: 0.0, w: 100.0, h: 180.0 }, &mut hits));
+            assert!(hits.iter().any(|h| h.action == Action::Widget(WidgetAction::CustomTime)));
+        }
     }
 
     #[test]
