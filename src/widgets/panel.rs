@@ -196,8 +196,7 @@ impl WidgetsPanel {
     fn follow(&mut self, ctx: &Ctx) {
         let w = &ctx.cfg.widgets;
         self.units = w.units;
-        let chosen = weather::saved_at(&w.place_at)
-            .map(|at| (if w.place_name.trim().is_empty() { w.place.trim().to_string() } else { w.place_name.trim().to_string() }, w.place_country.trim().to_string(), at));
+        let chosen = weather::saved_choice(&w.place, &w.place_saved_for, &w.place_name, &w.place_country, &w.place_at);
         if self.place != w.place.trim() || self.chosen != chosen {
             self.place = w.place.trim().to_string();
             self.chosen = chosen;
@@ -396,7 +395,8 @@ impl WidgetsPanel {
             Some((name, country, (lat, lon))) => (toml_string(name), toml_string(country), format!("[{lat}, {lon}]")),
             None => (toml_string(""), toml_string(""), "[]".to_string()),
         };
-        let keys = [("place", toml_string(&place)), ("place_name", name), ("place_country", country), ("place_at", at)];
+        let saved_for = if chosen.is_some() { toml_string(&place) } else { toml_string("") };
+        let keys = [("place", toml_string(&place)), ("place_saved_for", saved_for), ("place_name", name), ("place_country", country), ("place_at", at)];
         match save_keys("widgets", &keys.iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>()) {
             Ok(_) => {
                 self.place = place;

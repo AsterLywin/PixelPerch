@@ -170,6 +170,25 @@ pub fn saved_at(at: &[f64]) -> Option<(f64, f64)> {
     (lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
 }
 
+/// The saved place, but only for the `place` value it was saved for:
+/// editing `place` by hand must not keep showing the old place.
+pub fn saved_choice(
+    place: &str,
+    saved_for: &str,
+    name: &str,
+    country: &str,
+    at: &[f64],
+) -> Option<(String, String, (f64, f64))> {
+    let place = place.trim();
+    if place.is_empty() || saved_for.trim() != place {
+        return None;
+    }
+    saved_at(at).map(|at| {
+        let name = if name.trim().is_empty() { place } else { name.trim() };
+        (name.to_string(), country.trim().to_string(), at)
+    })
+}
+
 /// "2026-12-07"
 fn parse_day(s: &str) -> Option<Day> {
     let mut it = s.split('-');
@@ -464,6 +483,21 @@ mod tests {
         assert_eq!(saved_at(&[]), None);
         assert_eq!(saved_at(&[91.0, 0.0]), None);
         assert_eq!(saved_at(&[f64::NAN, 0.0]), None);
+    }
+
+    #[test]
+    fn saved_coordinates_belong_to_one_place_value() {
+        let at = [51.5, -0.12];
+        // Same `place` value: reused, whatever the interface language.
+        assert_eq!(
+            saved_choice("London, Ontario, Canada", "London, Ontario, Canada", "London", "CA", &at),
+            Some(("London".into(), "CA".into(), (51.5, -0.12)))
+        );
+        // `place` edited by hand: the old coordinates must not win.
+        assert_eq!(saved_choice("Paris", "London, Ontario, Canada", "London", "CA", &at), None);
+        // No binding recorded (saved before this key existed): look up.
+        assert_eq!(saved_choice("London", "", "London", "CA", &at), None);
+        assert_eq!(saved_choice("", "", "London", "CA", &at), None);
     }
 
     /// Network check, run by hand: `cargo test weather_for_a_big_city -- --ignored`.
