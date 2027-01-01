@@ -668,7 +668,7 @@ New in 1.4.0 (2026-12-22):
 - **AI tab:** tiles dragged into another order (`[ai] order`, #266).
 - **Calendar and weather:** a calendar that failed is tried again after one
   minute, then ever later up to the usual half hour (`RETRY` in
-  `calendar/feeds.rs`), and the weather asks which place of a name is meant (#294).
+  `calendar/feeds.rs`), and the weather asks which place of a name is meant (#294), saving its coordinates (`widgets.place_at`, bound to the `place` value they were saved for) so a label in one interface language still resolves in another.
 - **Task Manager:** a tile for the NPU, kept out of the GPU's number (#296).
 - **Settings:** says when a change can't be saved (#279); a YouTube button in
   Data & about; and there **Export** and **Restore** (`backup.rs`, #154). A chosen

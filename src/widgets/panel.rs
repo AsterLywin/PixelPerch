@@ -9,7 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 use super::drives::{self, Drive, LINE_H};
 use super::sky::{self, Sky};
 use super::timer::{self, State, Timer, left_text, now_ms};
-use super::weather::{self, DAYS, DayAhead, Report, Trouble, degrees, degrees_unit};
+use super::weather::{self, Choice, DAYS, DayAhead, Report, Trouble, degrees, degrees_unit};
 use crate::config::{Rgba, TempUnit, Theme};
 use crate::events::AppEvent;
 use crate::i18n::{tr, trf};
@@ -17,7 +17,7 @@ use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::popups::PopupKind;
-use crate::settings::edit::{save_key, toml_string};
+use crate::settings::edit::{save_key, save_keys, toml_string};
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -85,12 +85,14 @@ pub enum WidgetAction {
 pub struct WidgetsPanel {
     /// The place from the settings, as typed.
     place: String,
+    /// The chosen place itself (name, country, coordinates), when saved.
+    chosen: Option<(String, String, (f64, f64))>,
     units: TempUnit,
     field: Field,
     editing: bool,
     /// The name being looked for, and the places that have it.
     finding: Option<String>,
-    choices: Vec<String>,
+    choices: Vec<Choice>,
     report: Option<Report>,
     trouble: Option<Trouble>,
     /// When the weather was last asked for, and whether an answer is due.
@@ -194,8 +196,10 @@ impl WidgetsPanel {
     fn follow(&mut self, ctx: &Ctx) {
         let w = &ctx.cfg.widgets;
         self.units = w.units;
-        if self.place != w.place.trim() {
+        let chosen = weather::saved_choice(&w.place, &w.place_saved_for, &w.place_name, &w.place_country, &w.place_at);
+        if self.place != w.place.trim() || self.chosen != chosen {
             self.place = w.place.trim().to_string();
+            self.chosen = chosen;
             self.report = None;
             self.trouble = None;
             self.asked = None;
@@ -208,7 +212,7 @@ impl WidgetsPanel {
         }
         self.asked = Some(now_ms());
         self.waiting = true;
-        weather::fetch(self.place.clone(), ctx.tx.clone());
+        weather::fetch(self.place.clone(), self.chosen.clone(), ctx.tx.clone());
     }
 
     fn stop_editing(&mut self) {
@@ -263,9 +267,9 @@ impl WidgetsPanel {
     /// Several places have the name typed: which one.
     fn draw_places(&self, p: &mut Painter, r: RectF, theme: &Theme, hits: &mut Vec<HitRegion>) {
         p.text(tr("Which one?"), RectF { h: 18.0, ..r }, &style(12.5, 600, theme.text));
-        for (i, (name, row)) in self.choices.iter().zip(place_rows(self.choices.len(), r)).enumerate() {
+        for (i, (choice, row)) in self.choices.iter().zip(place_rows(self.choices.len(), r)).enumerate() {
             button(p, row, WidgetAction::ChoosePlace(i), hits);
-            p.text(name, RectF { x: row.x + 12.0, w: row.w - 24.0, ..row }, &style(11.5, 400, theme.text));
+            p.text(&choice.label, RectF { x: row.x + 12.0, w: row.w - 24.0, ..row }, &style(11.5, 400, theme.text));
         }
     }
 
@@ -384,10 +388,19 @@ impl WidgetsPanel {
         }
     }
 
-    fn save_place(&mut self, place: String, ctx: &Ctx) {
-        match save_key("widgets", "place", &toml_string(&place)) {
+    /// Saves `place` with the chosen place itself, or without one (typed
+    /// by hand): stale coordinates must not outlive the label they were for.
+    fn save_place(&mut self, place: String, chosen: Option<(String, String, (f64, f64))>, ctx: &Ctx) {
+        let (name, country, at) = match &chosen {
+            Some((name, country, (lat, lon))) => (toml_string(name), toml_string(country), format!("[{lat}, {lon}]")),
+            None => (toml_string(""), toml_string(""), "[]".to_string()),
+        };
+        let saved_for = if chosen.is_some() { toml_string(&place) } else { toml_string("") };
+        let keys = [("place", toml_string(&place)), ("place_saved_for", saved_for), ("place_name", name), ("place_country", country), ("place_at", at)];
+        match save_keys("widgets", &keys.iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>()) {
             Ok(_) => {
                 self.place = place;
+                self.chosen = chosen;
                 self.report = None;
                 self.trouble = None;
                 self.asked = None;
@@ -433,9 +446,9 @@ impl Panel for WidgetsPanel {
                 self.field.focus(ctx.hwnd);
             }
             WidgetAction::ChoosePlace(i) => {
-                if let Some(name) = self.choices.get(*i).cloned() {
+                if let Some(choice) = self.choices.get(*i).cloned() {
                     self.choices.clear();
-                    self.save_place(name, ctx);
+                    self.save_place(choice.label, Some((choice.name, choice.country, choice.at)), ctx);
                 }
             }
             WidgetAction::SwitchUnit => {
@@ -465,17 +478,20 @@ impl Panel for WidgetsPanel {
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
-            AppEvent::Places { asked, names } if self.finding.as_ref() == Some(asked) => {
+            AppEvent::Places { asked, choices } if self.finding.as_ref() == Some(asked) => {
                 self.finding = None;
-                if names.len() > 1 {
-                    self.choices = names.clone();
+                if choices.len() > 1 {
+                    self.choices = choices.clone();
+                } else if let Some(choice) = choices.first() {
+                    // The only one: keep what was typed, save the place.
+                    self.save_place(asked.clone(), Some((choice.name.clone(), choice.country.clone(), choice.at)), ctx);
                 } else {
-                    // The only one, or none: the weather's answer says so.
-                    self.save_place(asked.clone(), ctx);
+                    // None: the weather's answer says so.
+                    self.save_place(asked.clone(), None, ctx);
                 }
                 true
             }
-            AppEvent::Weather { place, answer } if *place == self.place => {
+            AppEvent::Weather { place, at, answer } if *place == self.place && *at == self.chosen.as_ref().map(|c| c.2) => {
                 self.waiting = false;
                 match answer {
                     Ok(r) => {
@@ -518,7 +534,7 @@ impl Panel for WidgetsPanel {
                 self.stop_editing();
                 if text.contains(',') {
                     // Said which one already.
-                    self.save_place(text, ctx);
+                    self.save_place(text, None, ctx);
                 } else if !text.is_empty() {
                     self.finding = Some(text.clone());
                     weather::find(text, ctx.tx.clone());
@@ -611,7 +627,7 @@ mod tests {
     #[test]
     fn places_of_one_name_are_offered_as_rows_to_click() {
         let mut w = WidgetsPanel::new();
-        w.choices = ["London, England, United Kingdom", "London, Ontario, Canada", "London, Kentucky, United States", "London, Ohio, United States", "London, Arkansas, United States", "London, Texas, United States", "London, California, United States"].map(String::from).to_vec();
+        w.choices = ["London, England, United Kingdom", "London, Ontario, Canada", "London, Kentucky, United States", "London, Ohio, United States", "London, Arkansas, United States", "London, Texas, United States", "London, California, United States"].map(|label| Choice { label: label.into(), name: "London".into(), country: String::new(), at: (0.0, 0.0) }).to_vec();
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("places", 528, 202, |p| w.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, &mut hits));
         let rows: Vec<(usize, RectF)> = hits.iter().filter_map(|h| if let Action::Widget(WidgetAction::ChoosePlace(i)) = h.action { Some((i, h.rect)) } else { None }).collect();
