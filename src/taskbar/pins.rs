@@ -445,6 +445,61 @@ pub fn launch(entry: &str) -> bool {
     ok
 }
 
+/// Whether `entry` can be launched as administrator.
+/// Non-packaged apps always qualify; packaged/MSIX apps are checked via their
+/// `AppxManifest.xml` (no Shell context menu extensions loaded into our process).
+pub fn can_run_as_admin(entry: &str) -> bool {
+    let PinTarget::App(id) = pin_target(entry) else { return true };
+    let Some((family, app_id)) = id.split_once('!') else { return true };
+    if !valid_app_id(&id) || family.is_empty() || app_id.is_empty() {
+        return false;
+    }
+    let Some(root) = super::jumplist::package_install_dir(family) else { return false };
+    let Ok(manifest) = std::fs::read_to_string(root.join("AppxManifest.xml")) else { return false };
+    app_is_full_trust(&manifest, app_id)
+}
+
+/// Returns the value of attribute `name` (with optional XML namespace prefix,
+/// such as `uap10:TrustLevel`) inside an opening XML `tag`.
+fn xml_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    tag.match_indices(name).find_map(|(at, _)| {
+        let before = &tag[..at];
+        let boundary = before.ends_with(|c: char| c.is_ascii_whitespace())
+            || (before.ends_with(':')
+                && before[..before.len() - 1]
+                    .rfind(|c: char| c.is_ascii_whitespace())
+                    .is_some());
+        if !boundary {
+            return None;
+        }
+        let rest = tag[at + name.len()..].trim_start().strip_prefix('=')?.trim_start();
+        let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        rest[1..].split(quote).next()
+    })
+}
+
+/// Whether `<Application Id="<id>" ...>` in a package manifest runs with full
+/// trust (e.g. `Windows.FullTrustApplication` or `mediumIL`), rather than in an
+/// AppContainer.
+fn app_is_full_trust(manifest: &str, id: &str) -> bool {
+    let Some(app) = manifest.split("<Application").skip(1).find(|part| {
+        let tag = part.split('>').next().unwrap_or_default();
+        part.starts_with(|c: char| c.is_ascii_whitespace()) && xml_attr(tag, "Id").is_some_and(|i| i.eq_ignore_ascii_case(id))
+    }) else {
+        return false;
+    };
+    let tag = app.split('>').next().unwrap_or_default();
+    if let Some(level) = xml_attr(tag, "TrustLevel") {
+        if level.eq_ignore_ascii_case("appContainer") {
+            return false;
+        }
+        if level.eq_ignore_ascii_case("mediumIL") {
+            return true;
+        }
+    }
+    xml_attr(tag, "EntryPoint").is_some_and(|ep| ep.eq_ignore_ascii_case("Windows.FullTrustApplication"))
+}
+
 /// The same as administrator: Windows asks the user first, so not on the UI
 /// thread.
 pub fn launch_as_admin(entry: &str) {
@@ -701,5 +756,21 @@ mod tests {
         let same = |a: &str, b: &str| a.trim_start_matches("x:").eq_ignore_ascii_case(b.trim_start_matches("x:"));
         let kept = drop_unpinned(&list(&["x:B", "a"]), &list(&["a"]), &list(&["a", "b"]), same);
         assert_eq!(kept, list(&["a"]));
+    }
+
+    #[test]
+    fn manifest_full_trust_matches_packaged_apps_that_can_elevate() {
+        let manifest = r#"<Package><Applications>
+            <Application Id="Terminal" Executable="WindowsTerminal.exe" EntryPoint="Windows.FullTrustApplication" />
+            <Application Id="Calc" Executable="CalculatorApp.exe" EntryPoint="Calculator.App" />
+            <Application Id="Container" Executable="app.exe" EntryPoint="Windows.PartialTrustApplication" uap10:TrustLevel="appContainer" />
+            <Application Id="Medium" Executable="app.exe" uap10:TrustLevel="mediumIL" />
+        </Applications></Package>"#;
+        assert!(app_is_full_trust(manifest, "Terminal"));
+        assert!(app_is_full_trust(manifest, "terminal"));
+        assert!(!app_is_full_trust(manifest, "Calc"));
+        assert!(!app_is_full_trust(manifest, "Container"));
+        assert!(app_is_full_trust(manifest, "Medium"));
+        assert!(!app_is_full_trust(manifest, "Missing"));
     }
 }
