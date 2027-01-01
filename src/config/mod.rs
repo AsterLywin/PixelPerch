@@ -950,6 +950,10 @@ pub struct WidgetsCfg {
     /// The chosen place itself, so its label need not be looked up again
     /// in whatever language the interface has since been switched to.
     /// Empty or out of range: `place` is looked up by name as before.
+    /// The `place` value the saved place below belongs to. The saved
+    /// coordinates are reused only while `place` still equals it, so
+    /// editing `place` by hand is not overridden by a stale choice.
+    pub place_saved_for: String,
     pub place_name: String,
     pub place_country: String,
     pub place_at: Vec<f64>,
