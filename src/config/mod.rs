@@ -729,7 +729,7 @@ pub struct TaskbarCfg {
     pub search: bool,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
-    /// The network's button; a click shows its speed.
+    /// The network's button; a click shows the Wi-Fi networks and its speed.
     pub network: bool,
     /// The network's speed always shows beside its icon, not only on a click.
     pub net_speed: bool,

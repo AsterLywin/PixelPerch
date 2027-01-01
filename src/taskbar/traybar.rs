@@ -482,7 +482,7 @@ impl Host {
             BarHit::Lang => tr("Keyboard language").into(),
             BarHit::Battery => String::new(),
             // While its speed shows, that is the tip.
-            BarHit::Net if self.speed.is_some() => return,
+            BarHit::Net if self.speed.as_ref().is_some_and(|s| !s.in_menu) => return,
             BarHit::Net => self.speed_tip(None),
             BarHit::Sound => sound_tip(),
             BarHit::Quick => tr("Quick settings").into(),

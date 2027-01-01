@@ -214,6 +214,11 @@ copies ask the newest release for `update-arm64.json`.
   (`[taskbar] ime`, `lang.rs`, #274) is off at first.
 - **Which apps a dock shows** (`[taskbar] apps`): all, only those open on its
   screen with the pins ("screen"), or without them ("open", #185).
+- **The network button** (`netmenu.rs`): a click opens a menu with the Wi-Fi
+  networks around and the speed on top. Windows is asked on a thread, never on
+  the UI thread. A saved network is joined directly; for one that needs a
+  password Windows' own list opens. Without a Wi-Fi adapter a click only shows
+  the speed (`net.rs`).
 - **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers
   Settings, Pause notch, Restart and Quit, so the tray icon can be hidden
   (`general.show_tray_icon`, on by default; its menu stays while shown). It

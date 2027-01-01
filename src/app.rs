@@ -1984,6 +1984,7 @@ impl App {
             AppEvent::TrayChanged => crate::settings::window::tray_changed(),
             AppEvent::DockSearch(news) => taskbar::on_launcher_news(news),
             AppEvent::CloseDockSearch => taskbar::close_launcher(),
+            AppEvent::DockWifi(news) => taskbar::on_wifi_news(news),
         }
     }
 
