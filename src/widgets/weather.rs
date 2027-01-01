@@ -137,20 +137,37 @@ fn parse_hits(v: &Value) -> Vec<Hit> {
     .collect()
 }
 
-/// What to call each of `hits` so that they can be told apart, starting with
-/// `asked` as typed: it is looked up again by that name. One that can't be
-/// told from another before it is left out.
-fn labels(asked: &str, hits: &[Hit]) -> Vec<String> {
+/// One place to choose from: what to call it so that it can be told from
+/// the others, and the place itself. The coordinates are saved with the
+/// choice, so it never has to be found again from a label written in a
+/// language the interface may no longer be in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub label: String,
+    pub name: String,
+    pub country: String,
+    pub at: (f64, f64),
+}
+
+/// The choices among `hits`, starting with `asked` as typed. One that can't
+/// be told from another before it is left out.
+fn choices(asked: &str, hits: &[Hit]) -> Vec<Choice> {
     let twice = |h: &Hit| hits.iter().filter(|o| o.whereabouts(false) == h.whereabouts(false)).count() > 1;
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<Choice> = Vec::new();
     for h in hits {
         let at = h.whereabouts(twice(h));
         let label = if at.is_empty() { asked.to_string() } else { format!("{asked}, {at}") };
-        if !out.contains(&label) {
-            out.push(label);
+        if !out.iter().any(|c| c.label == label) {
+            out.push(Choice { label, name: h.place.name.clone(), country: h.place.country.clone(), at: h.place.at });
         }
     }
     out
+}
+
+/// The saved coordinates, when both are there and on Earth.
+pub fn saved_at(at: &[f64]) -> Option<(f64, f64)> {
+    let &[lat, lon] = at else { return None };
+    (lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
 }
 
 /// "2026-12-07"
@@ -282,6 +299,12 @@ fn look_up(asked: &str) -> windows::core::Result<Result<Report, Trouble>> {
         Ok(p) => p,
         Err(t) => return Ok(Err(t)),
     };
+    forecast(&net, place)
+}
+
+/// The weather at a place already chosen: no name is looked up, so the
+/// interface language cannot lose it.
+fn forecast(net: &Net, place: Place) -> windows::core::Result<Result<Report, Trouble>> {
     let (lat, lon) = place.at;
     let url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={lat:.2}&longitude={lon:.2}\
@@ -293,26 +316,34 @@ fn look_up(asked: &str) -> windows::core::Result<Result<Report, Trouble>> {
 }
 
 /// Looks for the places called `asked` in the background; `AppEvent::Places`
-/// brings what to call each (none when it couldn't be asked).
+/// brings each choice (none when it couldn't be asked).
 pub fn find(asked: String, tx: EventSender) {
     crate::net::spawn("places", move || {
         let found = Net::new().and_then(|net| search(&net, &asked, MOST_PLACES)).unwrap_or_else(|e| {
             log::debug(&format!("looking for a place failed: {:#010x}", e.code().0));
             None
         });
-        let names = labels(&asked, &found.unwrap_or_default());
-        tx.send(AppEvent::Places { asked, names });
+        let choices = choices(&asked, &found.unwrap_or_default());
+        tx.send(AppEvent::Places { asked, choices });
     });
 }
 
-/// Asks in the background; `AppEvent::Weather` brings the answer.
-pub fn fetch(place: String, tx: EventSender) {
+/// Asks in the background; `AppEvent::Weather` brings the answer. With
+/// `chosen` (name, country and coordinates saved when the place was
+/// picked) the forecast is asked for directly; without it, `place` is
+/// looked up by name.
+pub fn fetch(place: String, chosen: Option<(String, String, (f64, f64))>, tx: EventSender) {
     crate::net::spawn("weather", move || {
-        let answer = look_up(&place).unwrap_or_else(|e| {
+        let at = chosen.as_ref().map(|c| c.2);
+        let answer = match chosen {
+            Some((name, country, at)) => Net::new().and_then(|net| forecast(&net, Place { name, country, at })),
+            None => look_up(&place),
+        }
+        .unwrap_or_else(|e| {
             log::debug(&format!("weather failed: {:#010x}", e.code().0));
             Err(Trouble::Offline)
         });
-        tx.send(AppEvent::Weather { place, answer });
+        tx.send(AppEvent::Weather { place, at, answer });
     });
 }
 
@@ -363,7 +394,7 @@ mod tests {
             hit("Pope", "Kentucky", "United States", "US"),
             hit("Pope", "Kentucky", "United States", "US"),
         ];
-        let names = labels("London", &hits);
+        let names: Vec<String> = choices("London", &hits).into_iter().map(|c| c.label).collect();
         assert_eq!(
             names,
             ["London, England, United Kingdom", "London, Ontario, Canada", "London, Laurel, Kentucky, United States", "London, Pope, Kentucky, United States"]
@@ -375,7 +406,7 @@ mod tests {
         // By hand, in fewer words.
         assert!(hits[1].is_in("ontario") && hits[1].is_in(" CA") && !hits[0].is_in("Ontario"));
         // Known by its name only.
-        assert_eq!(labels("Atlantis", &[hit("", "", "", "")]), ["Atlantis"]);
+        assert_eq!(choices("Atlantis", &[hit("", "", "", "")])[0].label, "Atlantis");
     }
 
     #[test]
@@ -424,6 +455,17 @@ mod tests {
         assert!(first_matching(&lists[..1], " Île-de-France Region, France").is_none());
     }
 
+    #[test]
+    fn a_choice_carries_the_place_itself_not_only_its_label() {
+        let hits = [hit("", "Ontario", "Canada", "CA")];
+        let choice = &choices("London", &hits)[0];
+        assert_eq!((choice.label.as_str(), choice.name.as_str(), choice.country.as_str(), choice.at), ("London, Ontario, Canada", "London", "CA", (51.5, -0.12)));
+        assert_eq!(saved_at(&[51.5, -0.12]), Some((51.5, -0.12)));
+        assert_eq!(saved_at(&[]), None);
+        assert_eq!(saved_at(&[91.0, 0.0]), None);
+        assert_eq!(saved_at(&[f64::NAN, 0.0]), None);
+    }
+
     /// Network check, run by hand: `cargo test weather_for_a_big_city -- --ignored`.
     #[test]
     #[ignore]
@@ -444,7 +486,7 @@ mod tests {
         // A name that many Chinese towns have.
         let net = Net::new().unwrap();
         let hits = search(&net, "Chaoyang", MOST_PLACES).unwrap().unwrap();
-        let names = labels("Chaoyang", &hits);
+        let names: Vec<String> = choices("Chaoyang", &hits).into_iter().map(|c| c.label).collect();
         assert!(names.len() > 1, "{} places", names.len());
         for name in names.iter().take(4) {
             assert!(look_up(name).unwrap().is_ok());

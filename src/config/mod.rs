@@ -947,6 +947,12 @@ pub struct ScreenTimeCfg {
 pub struct WidgetsCfg {
     /// The town whose weather to show; none is asked for while empty.
     pub place: String,
+    /// The chosen place itself, so its label need not be looked up again
+    /// in whatever language the interface has since been switched to.
+    /// Empty or out of range: `place` is looked up by name as before.
+    pub place_name: String,
+    pub place_country: String,
+    pub place_at: Vec<f64>,
     pub units: TempUnit,
 }
 
