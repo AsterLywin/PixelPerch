@@ -262,6 +262,8 @@ LibreOffice isn't there any more	LibreOffice artık yüklü değil
 LibreOffice took too long	LibreOffice çok uzun sürdü
 Light	Açık
 Line on Show desktop	“Masaüstünü göster” çizgisi
+Live window preview	Canlı pencere önizlemesi
+Show the full window while hovering over its dock preview	Dock önizlemesinin üzerine gelince pencerenin tamamını göster
 Links	Bağlantılar
 Live captions	Canlı altyazılar
 Loading controls…	Denetimler yükleniyor…

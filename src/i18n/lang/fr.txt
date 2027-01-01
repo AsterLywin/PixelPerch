@@ -713,6 +713,8 @@ Wider while music plays, with the title and artist beside the cover	Plus large p
 Windows go under the dock	Les fenêtres passent sous le dock
 With Auto-hide off: maximised windows fill the screen	Masquage auto désactivé : les fenêtres agrandies occupent tout l'écran
 Line on Show desktop	Ligne sur Afficher le Bureau
+Live window preview	Aperçu en direct de la fenêtre
+Show the full window while hovering over its dock preview	Afficher la fenêtre entière au survol de son aperçu dans le dock
 Without it, the strip lights up only under the pointer	Sans elle, la bande ne s'allume que sous le pointeur
 Volume with the wheel	Volume à la molette
 Scroll over the dock to turn the volume	Faites défiler sur le dock pour régler le volume

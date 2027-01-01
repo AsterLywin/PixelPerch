@@ -713,6 +713,8 @@ Wider while music plays, with the title and artist beside the cover	Breiter, sol
 Windows go under the dock	Fenster reichen unter das Dock
 With Auto-hide off: maximised windows fill the screen	Ohne automatisches Ausblenden: maximierte Fenster füllen den ganzen Bildschirm
 Line on Show desktop	Linie bei Desktop anzeigen
+Live window preview	Live-Fenstervorschau
+Show the full window while hovering over its dock preview	Das ganze Fenster anzeigen, wenn der Mauszeiger auf der Dock-Vorschau steht
 Without it, the strip lights up only under the pointer	Ohne sie leuchtet der Streifen nur unter dem Zeiger auf
 Volume with the wheel	Lautstärke mit dem Mausrad
 Scroll over the dock to turn the volume	Über dem Dock scrollen, um die Lautstärke zu ändern
