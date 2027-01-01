@@ -322,12 +322,11 @@ fn moved(list: &[String], from: usize, to: usize) -> Vec<String> {
     out
 }
 
-/// The menu of an app: `pinned` is its place among Start's pins. Store apps
-/// can't be run as administrator.
-fn commands(entry: &str, pinned: Option<usize>, on_dock: bool) -> Vec<AppCmd> {
-    let store_app = matches!(pins::pin_target(entry), PinTarget::App(id) if id.contains('!'));
+/// The menu of an app: `pinned` is its place among Start's pins. Packaged apps
+/// get "Run as administrator" only when Windows Shell exposes the `runas` verb.
+fn commands(pinned: Option<usize>, on_dock: bool, can_admin: bool) -> Vec<AppCmd> {
     let mut out = vec![AppCmd::Open];
-    if !store_app {
+    if can_admin {
         out.push(AppCmd::AsAdmin);
     }
     out.push(if pinned.is_some() { AppCmd::Unpin } else { AppCmd::Pin });
@@ -675,7 +674,14 @@ impl Launcher {
         }
         match pins::pin_target(entry) {
             PinTarget::App(id) => self.search.apps().iter().find(|a| a.id == id).map(|a| a.name.clone()).unwrap_or_default(),
-            PinTarget::Path(p) => std::path::Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+            PinTarget::Path(p) => {
+                if p.get(..6).is_some_and(|s| s.eq_ignore_ascii_case("shell:"))
+                    && let Some(name) = super::icons::shell_name(&p)
+                {
+                    return name;
+                }
+                std::path::Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+            }
         }
     }
 
@@ -1079,7 +1085,7 @@ impl Launcher {
         let pinned = self.pins.iter().position(|p| known.same_app(p, &entry));
         let on_dock = self.dock.iter().any(|p| known.same_app(p, &entry));
         let name = self.name_of(&entry);
-        let cmds = commands(&entry, pinned, on_dock);
+        let cmds = commands(pinned, on_dock, pins::can_run_as_admin(&entry));
         self.open_card(Card::App { name, cmds, entry, at });
         true
     }

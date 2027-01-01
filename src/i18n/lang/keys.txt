@@ -296,6 +296,7 @@ Light under the pointer
 Line on Show desktop
 Links
 Live captions
+Live window preview
 Loading controls…
 Local Security Policy
 Local account
@@ -567,6 +568,7 @@ Show it
 Show notch
 Show notifications
 Show the current line on the closed island while playing
+Show the full window while hovering over its dock preview
 Show tray icon
 Showers
 Shown beside the time; Windows means your short date
@@ -608,7 +610,9 @@ Sunset
 Support PixelPerch
 Synced lyrics
 System properties
+Tab keys
 Tabs
+Tabs that Alt+1, Alt+2… open; 0 is off
 Task Manager
 Task Manager order
 Task Manager rows

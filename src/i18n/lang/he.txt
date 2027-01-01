@@ -269,6 +269,8 @@ LibreOffice isn't there any more	LibreOffice כבר לא מותקן
 LibreOffice took too long	LibreOffice לקח יותר מדי זמן
 Light	בהיר
 Line on Show desktop	קו ב"הצג את שולחן העבודה"
+Live window preview	תצוגה מקדימה חיה של החלון
+Show the full window while hovering over its dock preview	הצגת החלון המלא כשהמצביע נמצא מעל התצוגה המקדימה שלו במעגן
 Links	קישורים
 Live captions	כתוביות חיות
 Loading controls…	טוען פקדים…
@@ -846,6 +848,8 @@ Pin lyrics over maximised windows	הצמדת מילות השיר מעל חלונ
 Keep closed-island lyrics visible instead of shrinking to a thin line	כשהאי סגור, הוא ממשיך להציג את מילות השיר במקום להצטמצם לקו דק
 Stay visible on notifications	השאר גלוי בעת התראות
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	כאשר הסתרה אוטומטית פעילה: משאיר את הסרגל גלוי כל עוד לאפליקציה יש התראה שלא נקראה או שהיא מהבהבת
+Tab keys	מקשי כרטיסיות
+Tabs that Alt+1, Alt+2… open; 0 is off	כרטיסיות שנפתחות עם Alt+1, Alt+2…; 0 = כבוי
 Search key opens	מקש החיפוש פותח
 The Search tab, or the dock's own Search while the dock is on	את כרטיסיית החיפוש, או את החיפוש של תחנת העגינה כשהיא פועלת
 Dock	תחנת עגינה

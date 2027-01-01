@@ -14,6 +14,7 @@
 pub mod appbar;
 mod logos;
 mod net;
+mod netmenu;
 mod ontop;
 pub mod badges;
 pub mod bar;
@@ -30,6 +31,7 @@ pub mod icon_helper;
 pub mod icons;
 pub mod jumplist;
 pub mod launcher;
+mod live;
 pub mod layout;
 pub mod lang;
 pub mod lens;
@@ -196,6 +198,8 @@ enum Deferred {
     Pins,
     /// The network connection changed.
     Net,
+    /// For the network button's menu, from the background.
+    WifiNews(WifiNews),
     /// The Recycle Bin changed.
     BinNews,
     /// Whether anything is in it.
@@ -336,6 +340,8 @@ struct Host {
     net: Net,
     /// The network's speed, while its popup shows.
     speed: Option<net::Speed>,
+    /// What its menu lists.
+    net_menu: netmenu::NetMenu,
     /// The speed that always shows, when it is on.
     live: Option<net::Live>,
     /// Whether anything is in the Recycle Bin, as its button last showed it.
@@ -465,6 +471,11 @@ fn run(job: Deferred) {
             }
         }
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
+        Deferred::WifiNews(news) => {
+            if let Some(h) = slot.as_mut() {
+                h.on_wifi_news(news);
+            }
+        }
         Deferred::DragLeft(w) => slot.iter_mut().for_each(|h| h.drag_left(HWND(w as *mut _))),
         Deferred::BinNews => slot.iter().for_each(Host::on_bin_news),
         Deferred::BinFull(full) => slot.iter_mut().for_each(|h| h.on_bin_full(full)),
@@ -511,6 +522,9 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
         h.load_pins();
     }
     h.set_theme(cfg.active_theme());
+    if !h.cfg.live_preview {
+        h.clear_live_preview();
+    }
     h.read_lang();
     h.refresh_tray();
     h.refresh_overflow();
@@ -554,6 +568,11 @@ pub fn on_launcher_news(news: crate::search::News) {
     run(Deferred::LauncherNews(news));
 }
 
+/// Answers for the network button's menu.
+pub fn on_wifi_news(news: WifiNews) {
+    run(Deferred::WifiNews(news));
+}
+
 /// The search key, when it opens the dock's own Search: as Win+S does.
 pub fn toggle_search() {
     run(Deferred::LauncherKey(launcher::What::Search));
@@ -584,6 +603,7 @@ pub fn enabled() -> bool {
     ENABLED.get()
 }
 
+pub use netmenu::News as WifiNews;
 pub use ontop::is_topmost;
 pub use traybar::{TrayChoice, same_program};
 
@@ -726,6 +746,7 @@ impl Host {
             middle_pressed: None,
             net: net::link(),
             speed: None,
+            net_menu: netmenu::NetMenu::default(),
             live: None,
             bin_full: false,
             bin_watch: None,
@@ -841,7 +862,7 @@ impl Host {
         self.close_flyout();
         // Previews and the wait before them name a dock by its index, which
         // may be gone (or another one) after the bars are made again.
-        self.peek = None;
+        self.clear_peek();
         self.aim_wait = None;
         self.hover = None;
         self.press = None;
@@ -1163,6 +1184,7 @@ impl Host {
         // Also called as the front window moves: the rest is only for a new one.
         let front = winwatch::foreground();
         if front != self.front {
+            self.clear_live_preview();
             self.front = front;
             self.raise_later();
             self.recheck_tray_settings();
@@ -1203,6 +1225,7 @@ impl Host {
     }
 
     fn on_displays_changed(&mut self) {
+        self.clear_peek();
         let all = monitors::enumerate();
         let wanted = geometry::wanted_monitors(&all, self.cfg.monitors);
         let ids: Vec<String> = self.bars.iter().map(|b| b.monitor.id.clone()).collect();
@@ -1223,7 +1246,6 @@ impl Host {
         self.icons.clear();
         self.launcher_closes();
         self.flyout = None;
-        self.peek = None;
         self.min_bar = None;
         self.fading.clear();
         self.redraw_all();
@@ -1531,6 +1553,7 @@ impl Host {
         let open_before = self.open_flyout();
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
+            WM_TIMER if wp.0 == peekbar::TIMER_LIVE => self.on_peek_live_timer(i),
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
@@ -1627,7 +1650,7 @@ impl Host {
                     }
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
-                    Some(BarHit::Net) => self.toggle_speed(i),
+                    Some(BarHit::Net) => self.click_net(i),
                     Some(BarHit::Start) => self.open_windows_ui(i, shortcuts::ShellUi::Start),
                     Some(BarHit::Search) => self.open_windows_ui(i, shortcuts::ShellUi::Search),
                     Some(BarHit::Clock) => self.open_windows_ui(i, shortcuts::ShellUi::Notifications),
@@ -1679,6 +1702,7 @@ impl Host {
         // The dock never takes the focus, so a click on it doesn't close an
         // open menu by itself (#187).
         if clicked && left_open(open_before, self.open_flyout()) {
+            self.leave_launcher(false);
             self.close_flyout();
         }
         Some(LRESULT(0))
@@ -1832,7 +1856,7 @@ impl Drop for Host {
         // Apps' icons go back to Windows' bar alone before it returns.
         self.tray = None;
         self.tip.hide();
-        self.peek = None;
+        self.clear_peek();
         self.flyout = None;
         self.fading.clear();
         self.unwatch_power();
@@ -1911,7 +1935,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, TIMER_REST, peekbar::TIMER_PEEK, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, TIMER_REST, peekbar::TIMER_PEEK, peekbar::TIMER_LIVE, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),

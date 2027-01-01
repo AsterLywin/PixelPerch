@@ -203,6 +203,9 @@ pub struct IslandCfg {
     pub reserve: bool,
     /// Size of the closed idle clock, in percent (`100..=150`) (#62).
     pub clock_size: f32,
+    /// Alt+1, Alt+2… open the first tabs: how many of them (`0..=9`). Other
+    /// apps don't get those keys, so it is off until chosen.
+    pub tab_keys: u8,
 }
 
 /// Bounds for `[island] clock_size` (percent).
@@ -248,6 +251,7 @@ impl Default for IslandCfg {
             music_title: false,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
+            tab_keys: 0,
         }
     }
 }
@@ -685,6 +689,8 @@ pub struct TaskbarCfg {
     /// Draw our bars over Windows' taskbar without hiding it or taking over
     /// its jobs: for checking the look only.
     pub preview: bool,
+    /// Show a live, full-size picture when a dock preview is hovered.
+    pub live_preview: bool,
     pub monitors: BarMonitors,
     pub shape: BarShape,
     pub edge: BarEdge,
@@ -723,7 +729,7 @@ pub struct TaskbarCfg {
     pub search: bool,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
-    /// The network's button; a click shows its speed.
+    /// The network's button; a click shows the Wi-Fi networks and its speed.
     pub network: bool,
     /// The network's speed always shows beside its icon, not only on a click.
     pub net_speed: bool,
@@ -786,6 +792,7 @@ impl Default for TaskbarCfg {
         Self {
             enabled: false,
             preview: false,
+            live_preview: false,
             monitors: BarMonitors::All,
             shape: BarShape::Notch,
             edge: BarEdge::Auto,
@@ -947,6 +954,16 @@ pub struct ScreenTimeCfg {
 pub struct WidgetsCfg {
     /// The town whose weather to show; none is asked for while empty.
     pub place: String,
+    /// The chosen place itself, so its label need not be looked up again
+    /// in whatever language the interface has since been switched to.
+    /// Empty or out of range: `place` is looked up by name as before.
+    /// The `place` value the saved place below belongs to. The saved
+    /// coordinates are reused only while `place` still equals it, so
+    /// editing `place` by hand is not overridden by a stale choice.
+    pub place_saved_for: String,
+    pub place_name: String,
+    pub place_country: String,
+    pub place_at: Vec<f64>,
     pub units: TempUnit,
 }
 
@@ -1419,6 +1436,14 @@ speed = \"quick\"
     }
 
     #[test]
+    fn live_window_previews_are_off_by_default_and_can_be_enabled() {
+        assert!(!TaskbarCfg::default().live_preview);
+        assert!(!parse("").unwrap().taskbar.live_preview);
+        assert!(!parse("[taskbar]\nlive_preview = false").unwrap().taskbar.live_preview);
+        assert!(parse("[taskbar]\nlive_preview = true").unwrap().taskbar.live_preview);
+    }
+
+    #[test]
     fn the_language_follows_windows_unless_chosen() {
         assert_eq!(parse("").unwrap().general.language, "system");
         assert_eq!(parse("[general]\nlanguage = \"pt-BR\"").unwrap().general.language, "pt-BR");
@@ -1539,6 +1564,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn pin_closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.pin_closed_lyrics);
         assert!(parse("[music]\npin_closed_lyrics = true\n").unwrap().music.pin_closed_lyrics);
+    }
+
+    #[test]
+    fn the_tab_keys_are_off_until_chosen() {
+        assert_eq!(parse("").unwrap().island.tab_keys, 0);
+        assert_eq!(parse("[island]\ntab_keys = 2\n").unwrap().island.tab_keys, 2);
     }
 
     #[test]
