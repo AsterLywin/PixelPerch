@@ -677,6 +677,7 @@ impl Host {
             .pin_entry(&group)
             .as_deref()
             .and_then(pins::program_file)
+            .filter(|p| std::path::Path::new(p).is_file())
             .or_else(|| {
                 self.first_window(&group)
                     .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
