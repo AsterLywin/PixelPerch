@@ -376,7 +376,7 @@ Open data folder	データ フォルダーを開く
 Open height	開いたときの高さ
 Open width	開いたときの幅
 Open {}	{} を開く
-Opens the Search tab from any app	どのアプリからでも検索タブを開きます
+Opens Search from any app	どのアプリからでも検索を開きます
 Over maximised windows	ウィンドウ最大化時
 PC screen only	PC 画面のみ
 Paired	ペアリング済み
@@ -849,3 +849,6 @@ Stay visible on notifications	通知がある間は表示を維持
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	自動非表示がオンのとき、未読通知または点滅中のアプリがある間はドックを表示したままにします
 Tab keys	タブのキー
 Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1、Alt+2… で開くタブの数。0 でオフ
+Search key opens	検索のキーで開くもの
+The Search tab, or the dock's own Search while the dock is on	検索タブ、またはドックがオンの間はドックの検索
+Dock	ドック

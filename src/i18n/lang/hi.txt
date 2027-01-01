@@ -376,7 +376,7 @@ Open data folder	डेटा फ़ोल्डर खोलें
 Open height	खुलने पर ऊँचाई
 Open width	खुलने पर चौड़ाई
 Open {}	{} खोलें
-Opens the Search tab from any app	किसी भी ऐप से खोज टैब खोलता है
+Opens Search from any app	किसी भी ऐप से खोज खोलता है
 Over maximised windows	अधिकतम विंडो पर
 PC screen only	केवल PC स्क्रीन
 Paired	युग्मित
@@ -849,3 +849,6 @@ Stay visible on notifications	सूचनाओं पर दृश्यमा
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	ऑटो-हाइड चालू होने पर: जब तक किसी ऐप में अपठित सूचना हो या वह फ़्लैश कर रहा हो, डॉक को बाहर रखें
 Tab keys	टैब की कुंजियाँ
 Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1, Alt+2… से खुलने वाले टैब; 0 = बंद
+Search key opens	खोज कुंजी से खुलता है
+The Search tab, or the dock's own Search while the dock is on	खोज टैब, या डॉक चालू होने पर डॉक की अपनी खोज
+Dock	डॉक

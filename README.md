@@ -206,6 +206,8 @@ one, or follow the mouse.
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space
 normally opens a window's menu; that comes back when you pick another key.
+With the dock on, **Settings, Tabs, Search key opens** lets the search key open
+the dock's own Search instead of the island's.
 
 ### Reminders
 

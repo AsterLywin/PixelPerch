@@ -376,7 +376,7 @@ Open data folder	Ouvrir le dossier de données
 Open height	Hauteur (ouvert)
 Open width	Largeur (ouvert)
 Open {}	Ouvrir {}
-Opens the Search tab from any app	Ouvre l'onglet Recherche depuis n'importe quelle application
+Opens Search from any app	Ouvre la recherche depuis n'importe quelle application
 Over maximised windows	Sur les fenêtres agrandies
 PC screen only	Écran du PC uniquement
 Paired	Associé
@@ -849,3 +849,6 @@ Stay visible on notifications	Rester visible lors des notifications
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Avec le masquage automatique activé : garde le dock visible tant qu'une application a une notification non lue ou clignote
 Tab keys	Touches des onglets
 Tabs that Alt+1, Alt+2… open; 0 is off	Onglets ouverts par Alt+1, Alt+2… ; 0 = non
+Search key opens	La touche de recherche ouvre
+The Search tab, or the dock's own Search while the dock is on	L'onglet Recherche ou, quand le dock est activé, la recherche du dock
+Dock	Dock

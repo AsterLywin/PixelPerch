@@ -376,7 +376,7 @@ Open data folder	開啟資料資料夾
 Open height	展開時高度
 Open width	展開時寬度
 Open {}	開啟 {}
-Opens the Search tab from any app	在任何應用程式中開啟“搜尋”索引標籤
+Opens Search from any app	在任何應用程式中開啟搜尋
 Over maximised windows	視窗最大化時
 PC screen only	僅電腦螢幕
 Paired	已配對
@@ -849,3 +849,6 @@ Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
 Tab keys	索引標籤按鍵
 Tabs that Alt+1, Alt+2… open; 0 is off	用 Alt+1、Alt+2… 開啟的索引標籤數量；0 為關閉
+Search key opens	搜尋快速鍵開啟
+The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在工作列開啟時開啟工作列自己的搜尋
+Dock	工作列

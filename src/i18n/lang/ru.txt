@@ -376,7 +376,7 @@ Open data folder	Открыть папку данных
 Open height	Высота в открытом виде
 Open width	Ширина в открытом виде
 Open {}	Открыть {}
-Opens the Search tab from any app	Открывает вкладку «Поиск» из любого приложения
+Opens Search from any app	Открывают поиск из любого приложения
 Over maximised windows	Над развернутыми окнами
 PC screen only	Только экран компьютера
 Paired	Сопряжено
@@ -849,3 +849,6 @@ Stay visible on notifications	Оставлять видимой при увед�
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	При включённом автоскрытии: держать панель открытой, пока у приложения есть непрочитанное уведомление или оно мигает
 Tab keys	Клавиши вкладок
 Tabs that Alt+1, Alt+2… open; 0 is off	Вкладки по Alt+1, Alt+2…; 0 — выкл.
+Search key opens	Клавиши поиска открывают
+The Search tab, or the dock's own Search while the dock is on	Вкладку «Поиск» или, пока док включён, собственный поиск дока
+Dock	Док

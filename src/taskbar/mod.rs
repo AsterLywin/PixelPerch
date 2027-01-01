@@ -573,6 +573,11 @@ pub fn on_wifi_news(news: WifiNews) {
     run(Deferred::WifiNews(news));
 }
 
+/// The search key, when it opens the dock's own Search: as Win+S does.
+pub fn toggle_search() {
+    run(Deferred::LauncherKey(launcher::What::Search));
+}
+
 /// Something was opened from them.
 pub fn close_launcher() {
     run(Deferred::LauncherDone);
