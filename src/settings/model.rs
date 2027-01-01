@@ -315,6 +315,11 @@ pub fn pages() -> Vec<Page> {
                         get: |c| chosen_key(ISLAND_KEYS, c.island.key),
                     },
                 ),
+                row(
+                    k!("Tab keys"),
+                    k!("Tabs that Alt+1, Alt+2… open; 0 is off"),
+                    slider("island", "tab_keys", 0.0, 9.0, 1.0, "", |c| f32::from(c.island.tab_keys.min(9))),
+                ),
                 row(k!("Open after hovering"), k!("How long the pointer rests before it opens"), slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32)),
                 row(k!("Close after leaving"), "", slider("island", "collapse_delay_ms", 100.0, 1500.0, 50.0, " ms", |c| c.island.collapse_delay_ms as f32)),
                 row(k!("Popup time"), k!("How long volume, caps lock… popups stay"), slider("popups", "duration_ms", 800.0, 5000.0, 100.0, " ms", |c| c.popups.duration_ms as f32)),
@@ -833,7 +838,7 @@ mod tests {
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");
-        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
+        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..6));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");
@@ -874,6 +879,20 @@ mod tests {
         }
         assert_eq!(chosen_language("tlh"), "system");
         assert_eq!(chosen_language("PT-br"), "pt-BR");
+    }
+
+    #[test]
+    fn every_number_of_tab_keys_can_be_saved_and_shown_again() {
+        let pages = pages();
+        let row = pages.iter().flat_map(|p| &p.rows).find(|r| r.label == "Tab keys").expect("row");
+        let Control::Slider { table, key, min, max, step, get, .. } = &row.control else { panic!("a slider") };
+        for n in 0..=9u8 {
+            let v = slider_value(f32::from(n) / 9.0, *min, *max, *step);
+            let cfg = crate::config::parse(&format!("[{table}]\n{key} = {}\n", slider_toml(v, *step))).expect("config");
+            assert_eq!((cfg.island.tab_keys, get(&cfg)), (n, f32::from(n)));
+        }
+        let by_hand = crate::config::parse("[island]\ntab_keys = 200\n").expect("config");
+        assert_eq!(get(&by_hand), 9.0, "the knob stays on its track");
     }
 
     #[test]

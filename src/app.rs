@@ -55,7 +55,7 @@ use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
-use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
+use crate::window::hotkeys::{Hotkey, Hotkeys, JOBS, Job, Refused};
 use crate::window::{foreground, overlay};
 
 /// How strong the highlight under the pointer is (alpha of the text colour).
@@ -857,6 +857,7 @@ impl App {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
                 Job::ToggleIsland => self.cfg.current.island.key,
+                Job::Tab(n) => Hotkey::for_tab(n, self.cfg.current.island.tab_keys, self.panels.len()),
                 _ => Default::default(),
             };
             if !self.hotkeys.set(hwnd, job, key) {
@@ -888,6 +889,16 @@ impl App {
                 }
             }
             ToggleDecision::Expand | ToggleDecision::Ignore => {}
+        }
+    }
+
+    /// A tab's key: opens the island on that tab, or closes it there.
+    fn toggle_tab(&mut self, idx: usize) {
+        let Some(id) = self.panels.get(idx).map(|p| p.id()) else { return };
+        if self.size == SizeClass::Expanded && self.active == idx {
+            self.collapse();
+        } else if self.show_tab(id) {
+            self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
         }
     }
 
@@ -2786,6 +2797,7 @@ impl App {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
+                    Some(Job::Tab(n)) if self.picker.is_none() => self.toggle_tab(usize::from(n)),
                     _ => {}
                 }
                 Some(LRESULT(0))

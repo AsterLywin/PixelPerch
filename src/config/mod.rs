@@ -203,6 +203,9 @@ pub struct IslandCfg {
     pub reserve: bool,
     /// Size of the closed idle clock, in percent (`100..=150`) (#62).
     pub clock_size: f32,
+    /// Alt+1, Alt+2… open the first tabs: how many of them (`0..=9`). Other
+    /// apps don't get those keys, so it is off until chosen.
+    pub tab_keys: u8,
 }
 
 /// Bounds for `[island] clock_size` (percent).
@@ -248,6 +251,7 @@ impl Default for IslandCfg {
             music_title: false,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
+            tab_keys: 0,
         }
     }
 }
@@ -1537,6 +1541,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn pin_closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.pin_closed_lyrics);
         assert!(parse("[music]\npin_closed_lyrics = true\n").unwrap().music.pin_closed_lyrics);
+    }
+
+    #[test]
+    fn the_tab_keys_are_off_until_chosen() {
+        assert_eq!(parse("").unwrap().island.tab_keys, 0);
+        assert_eq!(parse("[island]\ntab_keys = 2\n").unwrap().island.tab_keys, 2);
     }
 
     #[test]
