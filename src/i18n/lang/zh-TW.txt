@@ -846,5 +846,5 @@ Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島�
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
 Search key opens	搜尋快速鍵開啟
-The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在 Dock 開啟時開啟 Dock 自己的搜尋
-Dock	Dock
+The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在工作列開啟時開啟工作列自己的搜尋
+Dock	工作列
