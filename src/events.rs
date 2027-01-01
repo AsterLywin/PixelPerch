@@ -119,6 +119,8 @@ pub enum AppEvent {
     DockSearch(crate::search::News),
     /// Something was opened from them, or Esc was pressed: they close.
     CloseDockSearch,
+    /// For the menu of the dock's network button.
+    DockWifi(crate::taskbar::WifiNews),
     /// A file was loaded for the preview.
     Preview(crate::preview::News),
     /// For the Tools tab.
