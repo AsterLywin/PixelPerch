@@ -677,7 +677,11 @@ impl Host {
             .pin_entry(&group)
             .as_deref()
             .and_then(pins::program_file)
-            .or_else(|| self.first_window(&group).and_then(|w| pins::program_file(&w.exe)));
+            .or_else(|| {
+                self.first_window(&group)
+                    .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
+                    .and_then(|w| pins::program_file(&w.exe))
+            });
         let shift = unsafe {
             windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState(i32::from(windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT.0)) < 0
         };
