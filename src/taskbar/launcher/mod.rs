@@ -674,7 +674,14 @@ impl Launcher {
         }
         match pins::pin_target(entry) {
             PinTarget::App(id) => self.search.apps().iter().find(|a| a.id == id).map(|a| a.name.clone()).unwrap_or_default(),
-            PinTarget::Path(p) => std::path::Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+            PinTarget::Path(p) => {
+                if p.get(..6).is_some_and(|s| s.eq_ignore_ascii_case("shell:"))
+                    && let Some(name) = super::icons::shell_name(&p)
+                {
+                    return name;
+                }
+                std::path::Path::new(&p).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+            }
         }
     }
 
