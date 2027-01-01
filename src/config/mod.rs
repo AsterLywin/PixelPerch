@@ -979,11 +979,23 @@ impl Default for PreviewCfg {
     }
 }
 
+/// Which Search the search key opens (#525).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyOpens {
+    /// The island's tab.
+    #[default]
+    Island,
+    /// The dock's own, while the dock is on.
+    Dock,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SearchCfg {
-    /// Opens the Search tab from any app.
+    /// Opens Search from any app.
     pub key: Hotkey,
+    pub key_opens: KeyOpens,
     /// Programs that open a new window from Search while they run, besides
     /// the well-known ones: `["notepad.exe"]`.
     pub new_window: Vec<String>,
@@ -991,7 +1003,7 @@ pub struct SearchCfg {
 
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), new_window: Vec::new() }
+        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), key_opens: KeyOpens::Island, new_window: Vec::new() }
     }
 }
 

@@ -376,7 +376,7 @@ Open data folder	打开数据文件夹
 Open height	展开时高度
 Open width	展开时宽度
 Open {}	打开 {}
-Opens the Search tab from any app	在任何应用中打开“搜索”标签页
+Opens Search from any app	在任何应用中打开搜索
 Over maximised windows	窗口最大化时
 PC screen only	仅电脑屏幕
 Paired	已配对
@@ -845,3 +845,6 @@ Pin lyrics over maximised windows	在最大化的窗口上方固定歌词
 Keep closed-island lyrics visible instead of shrinking to a thin line	灵动岛收起后仍显示歌词，不再缩成一条细线
 Stay visible on notifications	有通知时保持显示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	开启自动隐藏时：只要应用有未读通知或正在闪烁，就保持程序坞可见
+Search key opens	搜索快捷键打开
+The Search tab, or the dock's own Search while the dock is on	“搜索”标签页，或在程序坞开启时打开程序坞自己的搜索
+Dock	程序坞

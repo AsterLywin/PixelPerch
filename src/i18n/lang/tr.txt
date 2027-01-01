@@ -395,7 +395,7 @@ Open height	Yükseklik (açık)
 Open network	Açık ağ
 Open width	Genişlik (açık)
 Open {}	{} sayfasını aç
-Opens the Search tab from any app	Arama sekmesini her uygulamadan açar
+Opens Search from any app	Aramayı her uygulamadan açar
 Over maximised windows	Ekranı kaplayan pencerelerin üstünde
 PC screen only	Yalnızca bilgisayar ekranı
 Paired	Eşleştirildi
@@ -845,3 +845,6 @@ Pin lyrics over maximised windows	Şarkı sözlerini ekranı kaplayan pencereler
 Keep closed-island lyrics visible instead of shrinking to a thin line	Kapalı ada ince bir çizgiye dönüşmek yerine şarkı sözlerini göstermeye devam eder
 Stay visible on notifications	Bildirimlerde görünür kal
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Otomatik gizleme açıkken: bir uygulamanın okunmamış bildirimi varken veya yanıp sönerken görev çubuğunu görünür tutar
+Search key opens	Arama tuşu şunu açar
+The Search tab, or the dock's own Search while the dock is on	Arama sekmesini veya dock açıkken dock'un kendi aramasını
+Dock	Dock

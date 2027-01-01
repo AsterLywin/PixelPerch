@@ -376,7 +376,7 @@ Open data folder	開啟資料資料夾
 Open height	展開時高度
 Open width	展開時寬度
 Open {}	開啟 {}
-Opens the Search tab from any app	在任何應用程式中開啟“搜尋”索引標籤
+Opens Search from any app	在任何應用程式中開啟搜尋
 Over maximised windows	視窗最大化時
 PC screen only	僅電腦螢幕
 Paired	已配對
@@ -845,3 +845,6 @@ Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
 Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Search key opens	搜尋快速鍵開啟
+The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在 Dock 開啟時開啟 Dock 自己的搜尋
+Dock	Dock

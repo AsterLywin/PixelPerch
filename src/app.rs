@@ -338,6 +338,12 @@ fn listens_for_caps(popup: bool, size: SizeClass, ours_in_front: bool) -> bool {
     popup && size != SizeClass::Expanded && !ours_in_front
 }
 
+/// Whether the search key opens the dock's own Search instead of the
+/// island's tab (#525). Without the dock it goes on opening the tab.
+fn search_key_opens_dock(c: &Config) -> bool {
+    c.search.key_opens == config::KeyOpens::Dock && c.taskbar.enabled
+}
+
 /// Where the song's title goes, or the clock in its place.
 fn live_title_area(full: RectF) -> RectF {
     live_content_area(full, false)
@@ -854,7 +860,7 @@ impl App {
         for job in JOBS {
             let has = |id| self.panels.iter().any(|p| p.id() == id);
             let key = match job {
-                Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
+                Job::Search if has(PanelId::Search) || search_key_opens_dock(&self.cfg.current) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
                 Job::ToggleIsland => self.cfg.current.island.key,
                 _ => Default::default(),
@@ -891,8 +897,13 @@ impl App {
         }
     }
 
-    /// The search key: opens the Search tab ready to type, or closes it.
+    /// The search key: opens the Search tab ready to type, or closes it; or
+    /// the dock's own Search.
     fn toggle_search(&mut self) {
+        if search_key_opens_dock(&self.cfg.current) && taskbar::enabled() {
+            taskbar::toggle_search();
+            return;
+        }
         let Some(idx) = self.panels.iter().position(|p| p.id() == PanelId::Search) else { return };
         if self.size == SizeClass::Expanded && self.active == idx && self.panels[idx].holds_open() {
             self.collapse();
@@ -3254,6 +3265,14 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_search_key_opens_the_docks_search_only_when_chosen_and_the_dock_is_on() {
+        let opens_dock = |text: &str| search_key_opens_dock(&config::parse(text).unwrap());
+        assert!(!opens_dock("") && !opens_dock("[taskbar]\nenabled = true"));
+        assert!(!opens_dock("[search]\nkey_opens = \"dock\""), "no dock, so the island's tab");
+        assert!(opens_dock("[search]\nkey_opens = \"dock\"\n[taskbar]\nenabled = true"));
+    }
 
     #[test]
     fn a_config_with_a_mistake_lets_no_screen_time_go() {

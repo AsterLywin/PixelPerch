@@ -774,6 +774,7 @@ New in 1.4.1 (2026-12-27):
   `host.rs` puts them there and draws only those that are marked. Search on the
   dock is a bar in the middle of the screen; behind both is a second
   `SearchPanel` (`Place::Dock`) with a history of its own, `dock-search.json`.
+  The search key opens it too with `[search] key_opens = "dock"` (#525).
   What came lately is read from the dates of shortcuts and of Store apps' data
   folders (`added.rs`): Windows doesn't say, and dates packages anew with each
   update. Closed for 8 seconds, Start hands its memory back (`on_rest_timer`,

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, KeyOpens, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -562,7 +562,7 @@ pub fn pages() -> Vec<Page> {
                 .chain([
                     row(
                         k!("Search key"),
-                        k!("Opens the Search tab from any app"),
+                        k!("Opens Search from any app"),
                         Control::Choice {
                             table: "search",
                             key: "key",
@@ -570,6 +570,19 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SEARCH_KEYS, c.search.key),
                         },
                     ).apart(),
+                    row(
+                        k!("Search key opens"),
+                        k!("The Search tab, or the dock's own Search while the dock is on"),
+                        Control::Choice {
+                            table: "search",
+                            key: "key_opens",
+                            options: &[("island", k!("Island")), ("dock", k!("Dock"))],
+                            get: |c| match c.search.key_opens {
+                                KeyOpens::Island => "island",
+                                KeyOpens::Dock => "dock",
+                            },
+                        },
+                    ),
                     row(
                         k!("Screenshot key"),
                         k!("Pick an area or a window, from any app"),
