@@ -55,14 +55,19 @@ Cut	برش
 Device Manager	مدیریت دستگاه‌ها
 Disk Management	مدیریت دیسک
 Do you like PixelPerch?	PixelPerch را دوست دارید؟
+Dock	داک
 Empty Recycle Bin	خالی کردن سطل بازیافت
 Environment variables	متغیرهای محیطی
 Group Policy	سیاست گروهی
 Hover	با قرار دادن نشانگر روی آن
+Icon alignment	چینش نمادها
+Live window preview	پیش‌نمایش زندهٔ پنجره
 Local Security Policy	خط‌مشی امنیت محلی
 Network connections	اتصال‌های شبکه
+On a dock at the bottom or top: in the middle, or from the left	در داکی که پایین یا بالا است: در وسط یا از سمت چپ
 Open island	باز کردن جزیره
 Open island key	کلید باز کردن جزیره
+Opens Search from any app	جست‌وجو را از هر برنامه‌ای باز می‌کند
 Opens or closes the island from any app	جزیره را از هر برنامه‌ای باز یا بسته می‌کند
 Opens with a click; drop files on it to delete them	با کلیک باز می‌شود؛ برای حذف فایل‌ها، آن‌ها را روی آن بیندازید
 Paste	چسباندن
@@ -376,7 +381,6 @@ Open data folder	باز کردن پوشهٔ داده‌ها
 Open height	ارتفاع در حالت باز
 Open width	عرض در حالت باز
 Open {}	باز کردن {}
-Opens the Search tab from any app	زبانهٔ جست‌وجو را از هر برنامه‌ای باز می‌کند
 Over maximised windows	روی پنجره‌های تمام‌صفحه
 PC screen only	فقط صفحهٔ رایانه
 Paired	جفت‌شده
@@ -440,6 +444,7 @@ Screenshot key	کلید اسکرین‌شات
 Screenshot taken	اسکرین‌شات گرفته شد
 Search	جست‌وجو
 Search key	کلید جست‌وجو
+Search key opens	کلید جست‌وجو چه چیزی را باز کند
 Search on the dock	جست‌وجو در داک
 Recently added	تازه اضافه‌شده‌ها
 Account settings	تنظیمات حساب
@@ -464,10 +469,15 @@ Right-click an app to pin it here	برای سنجاق کردن یک برنامه
 Run as administrator	اجرا به‌عنوان مدیر
 Search opens	جست‌وجو چه چیزی را باز کند
 Show in folder	نمایش در پوشه
+Show the full window while hovering over its dock preview	نمایش کامل پنجره هنگام نگه‌داشتن نشانگر روی پیش‌نمایش آن در داک
 Shut down	خاموش کردن
 Sign out	خروج از حساب
 Sleep	خواب
 Start opens	استارت چه چیزی را باز کند
+Studio effects	جلوه‌های استودیو
+Tab keys	کلیدهای زبانه‌ها
+Tabs that Alt+1, Alt+2… open; 0 is off	زبانه‌هایی که با Alt+1، Alt+2… باز می‌شوند؛ ۰ یعنی خاموش
+The Search tab, or the dock's own Search while the dock is on	زبانهٔ جست‌وجو، یا وقتی داک روشن است جست‌وجوی خود داک
 The button beside Start	دکمهٔ کنار استارت
 Uninstall	حذف نصب
 Unpin from Start	برداشتن سنجاق از استارت
