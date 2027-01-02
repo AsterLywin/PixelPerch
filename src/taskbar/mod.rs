@@ -14,6 +14,7 @@
 pub mod appbar;
 mod logos;
 mod net;
+mod netmenu;
 mod ontop;
 pub mod badges;
 pub mod bar;
@@ -197,6 +198,8 @@ enum Deferred {
     Pins,
     /// The network connection changed.
     Net,
+    /// For the network button's menu, from the background.
+    WifiNews(WifiNews),
     /// The Recycle Bin changed.
     BinNews,
     /// Whether anything is in it.
@@ -337,6 +340,8 @@ struct Host {
     net: Net,
     /// The network's speed, while its popup shows.
     speed: Option<net::Speed>,
+    /// What its menu lists.
+    net_menu: netmenu::NetMenu,
     /// The speed that always shows, when it is on.
     live: Option<net::Live>,
     /// Whether anything is in the Recycle Bin, as its button last showed it.
@@ -466,6 +471,11 @@ fn run(job: Deferred) {
             }
         }
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
+        Deferred::WifiNews(news) => {
+            if let Some(h) = slot.as_mut() {
+                h.on_wifi_news(news);
+            }
+        }
         Deferred::DragLeft(w) => slot.iter_mut().for_each(|h| h.drag_left(HWND(w as *mut _))),
         Deferred::BinNews => slot.iter().for_each(Host::on_bin_news),
         Deferred::BinFull(full) => slot.iter_mut().for_each(|h| h.on_bin_full(full)),
@@ -558,6 +568,16 @@ pub fn on_launcher_news(news: crate::search::News) {
     run(Deferred::LauncherNews(news));
 }
 
+/// Answers for the network button's menu.
+pub fn on_wifi_news(news: WifiNews) {
+    run(Deferred::WifiNews(news));
+}
+
+/// The search key, when it opens the dock's own Search: as Win+S does.
+pub fn toggle_search() {
+    run(Deferred::LauncherKey(launcher::What::Search));
+}
+
 /// Something was opened from them.
 pub fn close_launcher() {
     run(Deferred::LauncherDone);
@@ -583,6 +603,7 @@ pub fn enabled() -> bool {
     ENABLED.get()
 }
 
+pub use netmenu::News as WifiNews;
 pub use ontop::is_topmost;
 pub use traybar::{TrayChoice, same_program};
 
@@ -725,6 +746,7 @@ impl Host {
             middle_pressed: None,
             net: net::link(),
             speed: None,
+            net_menu: netmenu::NetMenu::default(),
             live: None,
             bin_full: false,
             bin_watch: None,
@@ -1628,7 +1650,7 @@ impl Host {
                     }
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
-                    Some(BarHit::Net) => self.toggle_speed(i),
+                    Some(BarHit::Net) => self.click_net(i),
                     Some(BarHit::Start) => self.open_windows_ui(i, shortcuts::ShellUi::Start),
                     Some(BarHit::Search) => self.open_windows_ui(i, shortcuts::ShellUi::Search),
                     Some(BarHit::Clock) => self.open_windows_ui(i, shortcuts::ShellUi::Notifications),

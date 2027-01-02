@@ -206,6 +206,8 @@ one, or follow the mouse.
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space
 normally opens a window's menu; that comes back when you pick another key.
+With the dock on, **Settings, Tabs, Search key opens** lets the search key open
+the dock's own Search instead of the island's.
 
 ### Reminders
 
@@ -289,6 +291,7 @@ Windows' taskbar:
 - with several screens: all apps on each dock, or only the ones open there
 - tray icons (on the main screen or on every one), battery, microphone, and a
   clock if you want one
+- the Wi-Fi networks around, to switch between, on a click on the network icon
 - unread notifications counted on the apps
 - the Recycle Bin, if you want it: click to open, drop files on it to delete them
 - at the bottom, top, left or right, on one screen or all

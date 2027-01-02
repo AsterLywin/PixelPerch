@@ -214,6 +214,11 @@ copies ask the newest release for `update-arm64.json`.
   (`[taskbar] ime`, `lang.rs`, #274) is off at first.
 - **Which apps a dock shows** (`[taskbar] apps`): all, only those open on its
   screen with the pins ("screen"), or without them ("open", #185).
+- **The network button** (`netmenu.rs`): a click opens a menu with the Wi-Fi
+  networks around and the speed on top. Windows is asked on a thread, never on
+  the UI thread. A saved network is joined directly; for one that needs a
+  password Windows' own list opens. Without a Wi-Fi adapter a click only shows
+  the speed (`net.rs`).
 - **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers
   Settings, Pause notch, Restart and Quit, so the tray icon can be hidden
   (`general.show_tray_icon`, on by default; its menu stays while shown). It
@@ -775,6 +780,7 @@ New in 1.4.1 (2026-12-27):
   `host.rs` puts them there and draws only those that are marked. Search on the
   dock is a bar in the middle of the screen; behind both is a second
   `SearchPanel` (`Place::Dock`) with a history of its own, `dock-search.json`.
+  The search key opens it too with `[search] key_opens = "dock"` (#525).
   What came lately is read from the dates of shortcuts and of Store apps' data
   folders (`added.rs`): Windows doesn't say, and dates packages anew with each
   update. Closed for 8 seconds, Start hands its memory back (`on_rest_timer`,
